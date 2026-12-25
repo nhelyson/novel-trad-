@@ -409,73 +409,8 @@ html.theme-light {
   cursor: not-allowed;
 }
 
-/* ==========================================================================
-   4. MOBILE BOTTOM APP BAR (SERIES.HTML)
-   ========================================================================== */
-.nt-mobile-bottom-nav {
-  display: none;
-}
-
 @media (max-width: 768px) {
-  body.nt-has-mobile-bnav {
-    padding-bottom: calc(74px + env(safe-area-inset-bottom, 0px));
-  }
-
   .nt-end-unit-buttons {
     grid-template-columns: 1fr;
-  }
-
-  .nt-mobile-bottom-nav {
-    display: block;
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 980;
-    padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px)) 12px;
-    background: rgba(10, 13, 22, 0.92);
-    backdrop-filter: blur(18px);
-    -webkit-backdrop-filter: blur(18px);
-    border-top: 1px solid rgba(255, 255, 255, 0.09);
-  }
-
-  html.theme-light .nt-mobile-bottom-nav {
-    background: rgba(255, 255, 255, 0.94);
-    border-top-color: rgba(15, 23, 42, 0.1);
-  }
-
-  .nt-mobile-bottom-nav-inner {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 4px;
-    max-width: 520px;
-    margin: 0 auto;
-  }
-
-  .nt-bnav-btn {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 4px;
-    padding: 6px 4px;
-    border: none;
-    background: transparent;
-    color: var(--nt-g-muted);
-    font-size: 11px;
-    font-weight: 600;
-    text-decoration: none;
-    border-radius: 12px;
-    cursor: pointer;
-    transition: color 0.2s ease, background 0.2s ease;
-  }
-
-  .nt-bnav-btn i {
-    font-size: 17px;
-  }
-
-  .nt-bnav-btn.active {
-    color: #818cf8;
-    background: rgba(99, 102, 241, 0.14);
   }
 }

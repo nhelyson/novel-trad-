@@ -67,7 +67,8 @@
   <link rel="stylesheet" href="css/navbar_shared.css?v=20261225">
   <link rel="stylesheet" href="css/series_hero_editorial.css?v=20261225v3">
   <link rel="stylesheet" href="css/christmas_theme.css?v=20261225">
-  <link rel="stylesheet" href="css/growth_ux.css?v=20261225v3">
+  <link rel="stylesheet" href="css/auth_modern.css?v=20261225v2">
+  <link rel="stylesheet" href="css/growth_ux.css?v=20261225v4">
     <!-- Console Signature -->
   <script>
     (function() {
@@ -905,63 +906,156 @@
   <div id="seriesToast" class="catalog-toast"></div>
 
 
-  <!-- SUPABASE AUTH MODAL (GLASSMORPHIC & RESPONSIVE) -->
-  <div id="authModal" class="modal-overlay hidden">
-    <div class="modal auth-modal-card">
-      <button class="close-modal" id="authModalClose" aria-label="Fermer">&times;</button>
-      
-      <div class="auth-modal-header">
-        <div class="auth-logo-badge"><i class="fa-solid fa-language"></i></div>
-        <h2 id="authModalTitle">Espace Compte NovelTrad</h2>
-        <p class="auth-modal-subtitle">Lecture libre & Guest First. Le compte permet de synchroniser vos favoris ultérieurement.</p>
+  <!-- AUTH MODAL UNIFIÉE (DESIGN ÉDITORIAL SPLIT + MOBILE SHEET) -->
+  <div class="modal-overlay hidden" id="authModal">
+    <div class="modal modal-card auth-modal-card" role="dialog" aria-modal="true" aria-labelledby="ntAuthFormTitle">
+      <button type="button" class="close-modal nt-auth-close" id="authModalClose" aria-label="Fermer">&times;</button>
+
+      <!-- PANNEAU GAUCHE : BRANDING NOVELTRAD (DESKTOP) -->
+      <div class="nt-auth-brand-pane">
+        <div class="nt-auth-logo-lockup">
+          <div class="nt-auth-logo-box"><svg width="22" height="22" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <linearGradient id="ntAuthGrad" x1="4" y1="4" x2="28" y2="28" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#818cf8"/>
+                  <stop offset="50%" stop-color="#6366f1"/>
+                  <stop offset="100%" stop-color="#a855f7"/>
+                </linearGradient>
+                <linearGradient id="ntAuthGold" x1="13" y1="2" x2="19" y2="10" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#fde047"/>
+                  <stop offset="100%" stop-color="#f59e0b"/>
+                </linearGradient>
+              </defs>
+              <path d="M16 8.5L5 12.8V23.5L16 19.5L27 23.5V12.8L16 8.5Z" fill="url(#ntAuthGrad)"/>
+              <path d="M16 8.5V19.5M16 19.5L5 23.5M16 19.5L27 23.5" stroke="#ffffff" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.5"/>
+              <path d="M16 1.5L17.3 5L20.8 6.3L17.3 7.6L16 11.1L14.7 7.6L11.2 6.3L14.7 5L16 1.5Z" fill="url(#ntAuthGold)"/>
+            </svg></div>
+          <div class="nt-auth-brand-name">Novel<span>Trad</span>✦</div>
+        </div>
+
+        <div class="nt-auth-brand-copy">
+          <h2>Votre univers Light Novel, partout avec vous.</h2>
+          <p>Retrouvez vos lectures exactement où vous les avez laissées, sur téléphone comme sur ordinateur.</p>
+        </div>
+
+        <ul class="nt-auth-perks">
+          <li><i class="fa-solid fa-rotate"></i> <span>Synchronisation instantanée multi-appareils</span></li>
+          <li><i class="fa-solid fa-bookmark"></i> <span>Bibliothèque personnelle & favoris</span></li>
+          <li><i class="fa-solid fa-comments"></i> <span>Commentaires, avis et notes lecteurs</span></li>
+        </ul>
       </div>
 
-      <div class="auth-tabs">
-        <button class="auth-tab-btn active" id="authTabLogin">Connexion</button>
-        <button class="auth-tab-btn" id="authTabRegister">Inscription</button>
+      <!-- PANNEAU DROIT : FORMULAIRE -->
+      <div class="nt-auth-form-pane">
+        <div class="nt-auth-mobile-brand">
+          <div class="nt-auth-logo-box"><svg width="22" height="22" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <linearGradient id="ntAuthGrad" x1="4" y1="4" x2="28" y2="28" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#818cf8"/>
+                  <stop offset="50%" stop-color="#6366f1"/>
+                  <stop offset="100%" stop-color="#a855f7"/>
+                </linearGradient>
+                <linearGradient id="ntAuthGold" x1="13" y1="2" x2="19" y2="10" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#fde047"/>
+                  <stop offset="100%" stop-color="#f59e0b"/>
+                </linearGradient>
+              </defs>
+              <path d="M16 8.5L5 12.8V23.5L16 19.5L27 23.5V12.8L16 8.5Z" fill="url(#ntAuthGrad)"/>
+              <path d="M16 8.5V19.5M16 19.5L5 23.5M16 19.5L27 23.5" stroke="#ffffff" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.5"/>
+              <path d="M16 1.5L17.3 5L20.8 6.3L17.3 7.6L16 11.1L14.7 7.6L11.2 6.3L14.7 5L16 1.5Z" fill="url(#ntAuthGold)"/>
+            </svg></div>
+          <div class="nt-auth-brand-name" style="color:inherit;">Novel<span>Trad</span>✦</div>
+        </div>
+
+        <div class="nt-auth-heading">
+          <h3 id="ntAuthFormTitle">Bon retour</h3>
+          <p id="ntAuthFormSub">Connectez-vous pour retrouver votre bibliothèque.</p>
+        </div>
+
+        <div class="auth-tabs">
+          <button type="button" class="auth-tab-btn active" id="authTabLogin">Connexion</button>
+          <button type="button" class="auth-tab-btn" id="authTabRegister">Inscription</button>
+        </div>
+
+        <div id="authFeedback" class="auth-feedback hidden"></div>
+
+        <!-- Formulaire Connexion -->
+        <form id="authLoginForm" class="auth-form">
+          <div class="auth-input-group">
+            <label for="loginEmail"><i class="fa-solid fa-envelope"></i> Email</label>
+            <div class="nt-auth-field-wrap">
+              <input type="email" id="loginEmail" placeholder="votre@email.com" required autocomplete="email">
+            </div>
+          </div>
+          <div class="auth-input-group">
+            <div class="auth-label-row">
+              <label for="loginPassword"><i class="fa-solid fa-lock"></i> Mot de passe</label>
+              <button type="button" class="nt-auth-forgot-link" id="ntBtnForgotPwd">Mot de passe oublié ?</button>
+            </div>
+            <div class="nt-auth-field-wrap has-eye">
+              <input type="password" id="loginPassword" placeholder="••••••••" required autocomplete="current-password">
+              <button type="button" class="nt-pwd-eye-btn" data-pwd-target="loginPassword" aria-label="Afficher le mot de passe"><i class="fa-regular fa-eye"></i></button>
+            </div>
+          </div>
+          <button type="submit" id="btnLoginSubmit" class="btn btn-primary btn-lg auth-submit-btn">
+            <i class="fa-solid fa-right-to-bracket"></i> <span>Se connecter</span>
+          </button>
+          <p class="auth-switch-text">
+            Pas encore de compte ? <a href="#" id="switchRegisterLink">Créer un compte</a>
+          </p>
+        </form>
+
+        <!-- Formulaire Inscription -->
+        <form id="authRegisterForm" class="auth-form hidden">
+          <div class="auth-input-group">
+            <label for="regEmail"><i class="fa-solid fa-envelope"></i> Email</label>
+            <div class="nt-auth-field-wrap">
+              <input type="email" id="regEmail" placeholder="votre@email.com" required autocomplete="email">
+            </div>
+          </div>
+          <div class="auth-input-group">
+            <label for="regPassword"><i class="fa-solid fa-lock"></i> Mot de passe</label>
+            <div class="nt-auth-field-wrap has-eye">
+              <input type="password" id="regPassword" placeholder="Au moins 6 caractères" minlength="6" required autocomplete="new-password">
+              <button type="button" class="nt-pwd-eye-btn" data-pwd-target="regPassword" aria-label="Afficher le mot de passe"><i class="fa-regular fa-eye"></i></button>
+            </div>
+            <div class="nt-pwd-strength" id="ntPwdStrength" data-level="0">
+              <div class="nt-pwd-bars"><span></span><span></span><span></span><span></span></div>
+              <span class="nt-pwd-hint" id="ntPwdStrengthHint">Au moins 6 caractères</span>
+            </div>
+          </div>
+          <div class="auth-input-group">
+            <label for="regConfirmPassword"><i class="fa-solid fa-shield-halved"></i> Confirmer le mot de passe</label>
+            <div class="nt-auth-field-wrap has-eye">
+              <input type="password" id="regConfirmPassword" placeholder="Répétez le mot de passe" minlength="6" required autocomplete="new-password">
+              <button type="button" class="nt-pwd-eye-btn" data-pwd-target="regConfirmPassword" aria-label="Afficher le mot de passe"><i class="fa-regular fa-eye"></i></button>
+            </div>
+            <span class="nt-pwd-match-msg" id="ntPwdMatchMsg"></span>
+          </div>
+          <button type="submit" id="btnRegisterSubmit" class="btn btn-primary btn-lg auth-submit-btn">
+            <i class="fa-solid fa-user-plus"></i> <span>Créer mon compte</span>
+          </button>
+          <p class="auth-switch-text">
+            Déjà un compte ? <a href="#" id="switchLoginLink">Se connecter</a>
+          </p>
+        </form>
+
+        <!-- Formulaire Mot de passe oublié -->
+        <form id="authForgotForm" class="auth-form hidden">
+          <div class="auth-input-group">
+            <label for="forgotEmail"><i class="fa-solid fa-envelope"></i> Adresse email du compte</label>
+            <div class="nt-auth-field-wrap">
+              <input type="email" id="forgotEmail" placeholder="votre@email.com" required autocomplete="email">
+            </div>
+          </div>
+          <button type="submit" id="btnForgotSubmit" class="btn btn-primary btn-lg auth-submit-btn">
+            <i class="fa-solid fa-paper-plane"></i> <span>Envoyer le lien</span>
+          </button>
+          <p class="auth-switch-text">
+            <button type="button" id="ntBtnBackToLogin">← Retour à la connexion</button>
+          </p>
+        </form>
       </div>
-
-      <div id="authFeedback" class="auth-feedback hidden"></div>
-
-      <!-- Formulaire Connexion -->
-      <form id="authLoginForm" class="auth-form">
-        <div class="auth-input-group">
-          <label for="loginEmail"><i class="fa-solid fa-envelope"></i> Email</label>
-          <input type="email" id="loginEmail" placeholder="votre@email.com" required autocomplete="email">
-        </div>
-        <div class="auth-input-group">
-          <label for="loginPassword"><i class="fa-solid fa-lock"></i> Mot de passe</label>
-          <input type="password" id="loginPassword" placeholder="••••••••" required autocomplete="current-password">
-        </div>
-        <button type="submit" id="btnLoginSubmit" class="btn btn-primary btn-lg auth-submit-btn">
-          <i class="fa-solid fa-right-to-bracket"></i> Se connecter
-        </button>
-        <p class="auth-switch-text">
-          Pas encore de compte ? <a href="#" id="switchRegisterLink">Créer un compte</a>
-        </p>
-      </form>
-
-      <!-- Formulaire Inscription -->
-      <form id="authRegisterForm" class="auth-form hidden">
-        <div class="auth-input-group">
-          <label for="regEmail"><i class="fa-solid fa-envelope"></i> Email</label>
-          <input type="email" id="regEmail" placeholder="votre@email.com" required autocomplete="email">
-        </div>
-        <div class="auth-input-group">
-          <label for="regPassword"><i class="fa-solid fa-lock"></i> Mot de passe</label>
-          <input type="password" id="regPassword" placeholder="Au moins 6 caractères" minlength="6" required autocomplete="new-password">
-        </div>
-        <div class="auth-input-group">
-          <label for="regConfirmPassword"><i class="fa-solid fa-shield-halved"></i> Confirmer le mot de passe</label>
-          <input type="password" id="regConfirmPassword" placeholder="Répétez le mot de passe" minlength="6" required autocomplete="new-password">
-        </div>
-        <button type="submit" id="btnRegisterSubmit" class="btn btn-primary btn-lg auth-submit-btn">
-          <i class="fa-solid fa-user-plus"></i> Créer mon compte
-        </button>
-        <p class="auth-switch-text">
-          Déjà un compte ? <a href="#" id="switchLoginLink">Se connecter</a>
-        </p>
-      </form>
     </div>
   </div>
 
@@ -1296,32 +1390,11 @@
     </div>
   </div>
   <script src="/js/reader_search.min.js?v=1793304204687"></script>
-  <!-- MOBILE BOTTOM APP BAR (NAVIGATION NATIVE SMARTPHONE) -->
-  <nav id="ntMobileBottomNav" class="nt-mobile-bottom-nav" aria-label="Navigation mobile">
-    <div class="nt-mobile-bottom-nav-inner">
-      <button type="button" class="nt-bnav-btn" id="ntBnavHome">
-        <i class="fa-solid fa-house"></i>
-        <span>Accueil</span>
-      </button>
-      <button type="button" class="nt-bnav-btn active" id="ntBnavCatalog">
-        <i class="fa-solid fa-compass"></i>
-        <span>Catalogue</span>
-      </button>
-      <button type="button" class="nt-bnav-btn" id="ntBnavLibrary">
-        <i class="fa-solid fa-book-open"></i>
-        <span>Bibliothèque</span>
-      </button>
-      <button type="button" class="nt-bnav-btn" id="ntBnavSearch">
-        <i class="fa-solid fa-magnifying-glass"></i>
-        <span>Recherche</span>
-      </button>
-    </div>
-  </nav>
-
   <script src="/js/rewards.min.js?v=1793197762780"></script>
-  <script src="/js/ad_manager.js?v=20261225v2"></script>
-  <script src="/js/growth_ux.js?v=20261225v5"></script>
+  <script src="/js/ad_manager.js?v=20261225v3"></script>
+  <script src="/js/growth_ux.js?v=20261225v6"></script>
   <script src="/js/christmas_theme.js?v=20261225v2"></script>
+  <script src="/js/auth_ux.js?v=20261225v2"></script>
   <!-- SCRIPT SWITCHER D'ONGLETS SÉRIE (PRO) -->
   <script>
     (function() {

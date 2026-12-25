@@ -451,71 +451,7 @@
   }
 
   // =========================================================================
-  // 4. MOBILE BOTTOM APP BAR (SERIES.HTML)
-  // =========================================================================
-  function initMobileBottomBar() {
-    const nav = document.getElementById('ntMobileBottomNav');
-    if (!nav) return;
-
-    const isSeriesPage = window.location.pathname.includes('series.html');
-    const btns = nav.querySelectorAll('.nt-bnav-btn');
-
-    function setActive(id) {
-      btns.forEach((b) => b.classList.toggle('active', b.id === id));
-    }
-
-    const bind = (id, handler) => {
-      const el = document.getElementById(id);
-      if (el) {
-        el.addEventListener('click', (e) => {
-          e.preventDefault();
-          handler();
-        });
-      }
-    };
-
-    bind('ntBnavHome', () => {
-      if (isSeriesPage) {
-        window.location.href = '/index.html';
-        return;
-      }
-      document.getElementById('tabHomeBtn')?.click();
-      setActive('ntBnavHome');
-    });
-
-    bind('ntBnavCatalog', () => {
-      if (isSeriesPage) {
-        window.location.href = '/index.html#catalog';
-        return;
-      }
-      document.getElementById('tabCatalogBtn')?.click();
-      setActive('ntBnavCatalog');
-    });
-
-    bind('ntBnavLibrary', () => {
-      if (isSeriesPage) {
-        window.location.href = '/index.html#library';
-        return;
-      }
-      document.getElementById('tabLibraryBtn')?.click();
-      setActive('ntBnavLibrary');
-    });
-
-    bind('ntBnavSearch', () => {
-      setActive('ntBnavSearch');
-      const mobileToggle = document.getElementById('navMobileSearchToggle');
-      const desktopSearch = document.getElementById('navGlobalSearchInput');
-      if (mobileToggle && getComputedStyle(mobileToggle).display !== 'none') {
-        mobileToggle.click();
-      } else if (desktopSearch) {
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-        setTimeout(() => desktopSearch.focus(), 200);
-      }
-    });
-  }
-
-  // =========================================================================
-  // 5. HYDRATATION DU HERO ÉDITORIAL (SCORE RING, SYNOPSIS 3 LIGNES, ORIGINE)
+  // 4. HYDRATATION DU HERO ÉDITORIAL (SCORE RING, SYNOPSIS 3 LIGNES, ORIGINE)
   // =========================================================================
   function initSeriesEditorialHero() {
     const teaserEl = document.getElementById('ntHeroSynopsisTeaser');
@@ -686,7 +622,6 @@
     initCtrlKSearch();
     initReaderNavigationOption3();
     initWebnovelVolumeNavHook();
-    initMobileBottomBar();
     initSeriesEditorialHero();
     initLibraryLocalTab();
   }

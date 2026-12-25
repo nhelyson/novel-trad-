@@ -1,0 +1,503 @@
+/* ==========================================================================
+   NOVELTRAD — AUTH MODAL REDESIGN (ÉDITORIAL SPLIT DESKTOP + MOBILE SHEET)
+   Unifié 100% sur index.html & series.html • Dark & Light mode • iOS Safe
+   ========================================================================== */
+
+#authModal.modal-overlay {
+  background: rgba(5, 7, 13, 0.78) !important;
+  backdrop-filter: blur(14px) !important;
+  -webkit-backdrop-filter: blur(14px) !important;
+  padding: 20px !important;
+  z-index: 100020 !important;
+}
+
+#authModal.modal-overlay:not(.hidden) {
+  display: flex !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+  pointer-events: auto !important;
+}
+
+#authModal .auth-modal-card {
+  width: 100% !important;
+  max-width: 780px !important;
+  padding: 0 !important;
+  border-radius: 24px !important;
+  background: #111625 !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(99, 102, 241, 0.14) !important;
+  overflow: hidden !important;
+  position: relative !important;
+  max-height: 92vh !important;
+  display: grid !important;
+  grid-template-columns: 0.92fr 1.08fr !important;
+  animation: ntAuthPop 0.28s cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+
+html.theme-light #authModal .auth-modal-card {
+  background: #ffffff !important;
+  border-color: rgba(15, 23, 42, 0.12) !important;
+  box-shadow: 0 28px 70px rgba(15, 23, 42, 0.18) !important;
+}
+
+@keyframes ntAuthPop {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* Bouton fermer flottant propre */
+#authModal .nt-auth-close {
+  position: absolute !important;
+  top: 16px !important;
+  right: 16px !important;
+  z-index: 10 !important;
+  width: 34px !important;
+  height: 34px !important;
+  border-radius: 50% !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  background: rgba(255, 255, 255, 0.05) !important;
+  color: #94a3b8 !important;
+  font-size: 16px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  cursor: pointer !important;
+  transition: background 0.18s ease, color 0.18s ease, transform 0.18s ease !important;
+}
+
+#authModal .nt-auth-close:hover {
+  background: rgba(255, 255, 255, 0.14) !important;
+  color: #ffffff !important;
+  transform: rotate(90deg) !important;
+}
+
+html.theme-light #authModal .nt-auth-close {
+  border-color: rgba(15, 23, 42, 0.12) !important;
+  background: rgba(15, 23, 42, 0.04) !important;
+  color: #475569 !important;
+}
+
+/* ==========================================================================
+   1. PANNEAU GAUCHE — BRANDING ÉDITORIAL NOVELTRAD
+   ========================================================================== */
+.nt-auth-brand-pane {
+  position: relative;
+  padding: 36px 30px;
+  background:
+    radial-gradient(ellipse 90% 70% at 15% 10%, rgba(99, 102, 241, 0.34) 0%, transparent 65%),
+    radial-gradient(ellipse 70% 60% at 85% 90%, rgba(168, 85, 247, 0.24) 0%, transparent 65%),
+    #0b0f1c;
+  border-right: 1px solid rgba(255, 255, 255, 0.07);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 24px;
+  color: #f8fafc;
+}
+
+.nt-auth-logo-lockup {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.nt-auth-logo-box {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  background: linear-gradient(135deg, rgba(99, 102, 241, 0.25), rgba(168, 85, 247, 0.25));
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.nt-auth-brand-name {
+  font-family: 'Outfit', sans-serif;
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.4px;
+  color: #ffffff;
+}
+
+.nt-auth-brand-name span {
+  background: linear-gradient(135deg, #818cf8, #c084fc);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.nt-auth-brand-copy h2 {
+  font-family: 'Playfair Display', Georgia, serif;
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.18;
+  color: #ffffff;
+  margin: 0 0 12px 0;
+}
+
+.nt-auth-brand-copy p {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: #cbd5e1;
+}
+
+.nt-auth-perks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.nt-auth-perks li {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  font-size: 13px;
+  color: #e2e8f0;
+  font-weight: 500;
+}
+
+.nt-auth-perks i {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: rgba(99, 102, 241, 0.18);
+  border: 1px solid rgba(129, 140, 248, 0.25);
+  color: #a5b4fc;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  flex-shrink: 0;
+}
+
+/* ==========================================================================
+   2. PANNEAU DROIT — FORMULAIRE MODERNE & FLUIDE
+   ========================================================================== */
+.nt-auth-form-pane {
+  padding: 34px 32px 30px 32px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.nt-auth-mobile-brand {
+  display: none;
+  align-items: center;
+  gap: 9px;
+}
+
+.nt-auth-heading h3 {
+  font-family: 'Playfair Display', Georgia, serif;
+  font-size: 24px;
+  font-weight: 700;
+  color: #ffffff;
+  margin: 0 0 4px 0;
+}
+
+html.theme-light .nt-auth-heading h3 {
+  color: #0f172a;
+}
+
+.nt-auth-heading p {
+  margin: 0;
+  font-size: 13px;
+  color: #94a3b8;
+}
+
+/* Onglets segmentés épurés */
+#authModal .auth-tabs {
+  display: grid !important;
+  grid-template-columns: 1fr 1fr !important;
+  gap: 4px !important;
+  padding: 4px !important;
+  border-radius: 12px !important;
+  background: rgba(255, 255, 255, 0.05) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  margin: 0 !important;
+}
+
+html.theme-light #authModal .auth-tabs {
+  background: #f1f5f9 !important;
+  border-color: rgba(15, 23, 42, 0.08) !important;
+}
+
+#authModal .auth-tab-btn {
+  padding: 9px 12px !important;
+  border-radius: 9px !important;
+  border: none !important;
+  background: transparent !important;
+  color: #94a3b8 !important;
+  font-family: 'Outfit', sans-serif !important;
+  font-size: 13.5px !important;
+  font-weight: 700 !important;
+  cursor: pointer !important;
+  transition: background 0.2s ease, color 0.2s ease, box-shadow 0.2s ease !important;
+}
+
+#authModal .auth-tab-btn.active {
+  background: linear-gradient(135deg, #6366f1, #4f46e5) !important;
+  color: #ffffff !important;
+  box-shadow: 0 6px 16px rgba(99, 102, 241, 0.35) !important;
+}
+
+/* Feedback (erreur / succès) */
+#authModal .auth-feedback {
+  padding: 11px 14px !important;
+  border-radius: 12px !important;
+  font-size: 13px !important;
+  line-height: 1.45 !important;
+  margin: 0 !important;
+}
+
+/* Champs de saisie */
+#authModal .auth-form {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 14px !important;
+  margin: 0 !important;
+}
+
+#authModal .auth-form.hidden {
+  display: none !important;
+}
+
+#authModal .auth-input-group {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 6px !important;
+  margin: 0 !important;
+}
+
+#authModal .auth-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+#authModal .auth-input-group label {
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
+  color: #cbd5e1 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  margin: 0 !important;
+}
+
+html.theme-light #authModal .auth-input-group label {
+  color: #334155 !important;
+}
+
+#authModal .auth-input-group label i {
+  font-size: 11.5px !important;
+  color: #818cf8 !important;
+}
+
+.nt-auth-forgot-link {
+  background: transparent;
+  border: none;
+  padding: 0;
+  color: #818cf8;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.nt-auth-forgot-link:hover {
+  color: #c7d2fe;
+  text-decoration: underline;
+}
+
+.nt-auth-field-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+#authModal .auth-input-group input {
+  width: 100% !important;
+  height: 44px !important;
+  padding: 0 14px !important;
+  border-radius: 12px !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  background: rgba(15, 23, 42, 0.65) !important;
+  color: #f8fafc !important;
+  font-size: 14.5px !important;
+  outline: none !important;
+  box-sizing: border-box !important;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease !important;
+}
+
+#authModal .nt-auth-field-wrap.has-eye input {
+  padding-right: 44px !important;
+}
+
+#authModal .auth-input-group input:focus {
+  border-color: #6366f1 !important;
+  background: rgba(15, 23, 42, 0.9) !important;
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.22) !important;
+}
+
+html.theme-light #authModal .auth-input-group input {
+  background: #f8fafc !important;
+  border-color: rgba(15, 23, 42, 0.14) !important;
+  color: #0f172a !important;
+}
+
+/* Bouton Œil Afficher/Masquer Mot de Passe */
+.nt-pwd-eye-btn {
+  position: absolute;
+  right: 8px;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  color: #94a3b8;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: color 0.18s ease, background 0.18s ease;
+}
+
+.nt-pwd-eye-btn:hover {
+  color: #e2e8f0;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+/* Barre de force du mot de passe & statut de correspondance */
+.nt-pwd-strength {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 2px;
+}
+
+.nt-pwd-bars {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+}
+
+.nt-pwd-bars span {
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  transition: background 0.25s ease;
+}
+
+.nt-pwd-strength[data-level="1"] .nt-pwd-bars span:nth-child(1) { background: #ef4444; }
+.nt-pwd-strength[data-level="2"] .nt-pwd-bars span:nth-child(-n+2) { background: #f59e0b; }
+.nt-pwd-strength[data-level="3"] .nt-pwd-bars span:nth-child(-n+3) { background: #818cf8; }
+.nt-pwd-strength[data-level="4"] .nt-pwd-bars span { background: #10b981; }
+
+.nt-pwd-hint {
+  font-size: 11.5px;
+  color: #94a3b8;
+}
+
+.nt-pwd-match-msg {
+  font-size: 11.5px;
+  font-weight: 600;
+  min-height: 16px;
+}
+
+.nt-pwd-match-msg.ok { color: #34d399; }
+.nt-pwd-match-msg.bad { color: #fb7185; }
+
+/* Bouton principal CTA */
+#authModal .auth-submit-btn {
+  width: 100% !important;
+  height: 46px !important;
+  margin-top: 4px !important;
+  border-radius: 12px !important;
+  border: none !important;
+  background: linear-gradient(135deg, #6366f1, #4f46e5) !important;
+  color: #ffffff !important;
+  font-family: 'Outfit', sans-serif !important;
+  font-size: 14.5px !important;
+  font-weight: 700 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 8px !important;
+  cursor: pointer !important;
+  box-shadow: 0 10px 26px rgba(99, 102, 241, 0.38) !important;
+  transition: transform 0.18s ease, filter 0.18s ease !important;
+}
+
+#authModal .auth-submit-btn:hover {
+  transform: translateY(-1px) !important;
+  filter: brightness(1.08) !important;
+}
+
+#authModal .auth-switch-text {
+  text-align: center !important;
+  font-size: 13px !important;
+  color: #94a3b8 !important;
+  margin: 4px 0 0 0 !important;
+}
+
+#authModal .auth-switch-text a,
+#authModal .auth-switch-text button {
+  color: #818cf8 !important;
+  font-weight: 700 !important;
+  text-decoration: none !important;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  padding: 0;
+}
+
+#authModal .auth-switch-text a:hover,
+#authModal .auth-switch-text button:hover {
+  text-decoration: underline !important;
+}
+
+/* ==========================================================================
+   3. MOBILE BOTTOM-SHEET FRIENDLY (ZÉRO ZOOM iOS + CLAVIER SAFE)
+   ========================================================================== */
+@media (max-width: 720px) {
+  #authModal.modal-overlay {
+    padding: 0 !important;
+    align-items: flex-end !important;
+  }
+
+  #authModal .auth-modal-card {
+    grid-template-columns: 1fr !important;
+    max-width: 100% !important;
+    border-radius: 24px 24px 0 0 !important;
+    max-height: 92dvh !important;
+  }
+
+  .nt-auth-brand-pane {
+    display: none !important;
+  }
+
+  .nt-auth-mobile-brand {
+    display: inline-flex;
+  }
+
+  .nt-auth-form-pane {
+    padding: 24px 20px calc(24px + env(safe-area-inset-bottom, 0px)) 20px;
+  }
+
+  /* 16px minimum pour empêcher le zoom automatique sur iOS Safari */
+  #authModal .auth-input-group input {
+    font-size: 16px !important;
+    height: 46px !important;
+  }
+}
