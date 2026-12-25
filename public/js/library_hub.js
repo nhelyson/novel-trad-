@@ -82,10 +82,55 @@
     return 'Lecteur';
   }
 
+  function extractRawCover(obj, fallbackObj) {
+    const pick = (o) => {
+      if (!o || typeof o !== 'object') return '';
+      return (
+        o.cover ||
+        o.cover_url ||
+        o.coverUrl ||
+        o.coverImage ||
+        (o.metadata && (o.metadata.cover || o.metadata.cover_url)) ||
+        (Array.isArray(o.volumes) && o.volumes[0] && (o.volumes[0].cover || o.volumes[0].cover_url)) ||
+        o.banner ||
+        ''
+      );
+    };
+    return String(pick(obj) || pick(fallbackObj) || '').trim();
+  }
+
   function resolveCoverUrl(raw) {
-    if (!raw) return 'https://placehold.co/400x600/111625/818cf8?text=NovelTrad';
-    if (raw.startsWith('http')) return `/api/cover-proxy?url=${encodeURIComponent(raw)}&w=640`;
-    return raw;
+    if (!raw || raw === 'null' || raw === 'undefined') {
+      return 'https://placehold.co/400x600/111625/818cf8?text=NovelTrad';
+    }
+    const str = String(raw).trim();
+    if (str.startsWith('data:') || str.startsWith('blob:') || str.startsWith('/api/')) {
+      return str;
+    }
+    if (str.startsWith('http://') || str.startsWith('https://')) {
+      // Ne jamais proxifier notre propre origine ou localhost (le proxy bloque les ports non-80/443)
+      if (
+        str.startsWith(window.location.origin) ||
+        /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i.test(str)
+      ) {
+        return str;
+      }
+      return `/api/cover-proxy?url=${encodeURIComponent(str)}&w=640`;
+    }
+    return str.startsWith('/') ? str : '/' + str;
+  }
+
+  function buildCoverImgAttrs(rawCover, title) {
+    const resolved = resolveCoverUrl(rawCover);
+    const directFallback =
+      rawCover && /^https?:\/\//i.test(String(rawCover)) ? String(rawCover).replace(/"/g, '&quot;') : '';
+    const placeholder = `https://placehold.co/400x600/111625/818cf8?text=${encodeURIComponent((title || 'NovelTrad').slice(0, 24))}`;
+    const safeDirect = directFallback.replace(/'/g, "\\'");
+    const safePlaceholder = placeholder.replace(/'/g, "\\'");
+    const onerror = directFallback
+      ? `if(!this.dataset.fb){this.dataset.fb='1';this.src='${safeDirect}';}else{this.onerror=null;this.src='${safePlaceholder}';}`
+      : `this.onerror=null;this.src='${safePlaceholder}';`;
+    return `src="${resolved.replace(/"/g, '&quot;')}" onerror="${onerror}"`;
   }
 
   function formatRelativeTime(ts) {
@@ -161,8 +206,10 @@
       const pct = Math.min(100, Math.max(0, Math.round(Number(raw.progress || raw.percentage || 0))));
       const lastTs = raw.lastReadDate || raw.timestamp || raw.updatedAt || Date.now();
       const title = (series && series.title) || raw.title || 'Roman';
-      const cover = resolveCoverUrl((series && series.cover) || raw.cover || raw.coverUrl);
-      const banner = resolveCoverUrl((series && (series.banner || series.cover)) || raw.cover || raw.coverUrl);
+      const rawCover = extractRawCover(series, raw);
+      const rawBanner = (series && series.banner) || rawCover;
+      const cover = resolveCoverUrl(rawCover);
+      const banner = resolveCoverUrl(rawBanner);
       const author = (series && series.author) || raw.author || '';
       const volLabel = raw.volumeNumber
         ? `Tome ${raw.volumeNumber}`
@@ -176,6 +223,7 @@
         series,
         title,
         author,
+        rawCover,
         cover,
         banner,
         progress: pct,
@@ -206,14 +254,17 @@
       const sId = series.id || item.seriesId || item.id;
       if (!sId || favMap.has(sId)) return;
       const readingMatch = bySeriesReading.get(sId);
+      const fullSeries = state.catalogMap.get(sId) || series;
+      const rawCover = extractRawCover(fullSeries, item);
       favMap.set(sId, {
         id: sId,
         seriesId: sId,
-        series: state.catalogMap.get(sId) || series,
-        title: series.title || item.title || 'Série',
-        author: series.author || item.author || '',
-        cover: resolveCoverUrl(series.cover || item.cover),
-        banner: resolveCoverUrl(series.banner || series.cover || item.cover),
+        series: fullSeries,
+        title: fullSeries.title || item.title || 'Série',
+        author: fullSeries.author || item.author || '',
+        rawCover,
+        cover: resolveCoverUrl(rawCover),
+        banner: resolveCoverUrl(fullSeries.banner || rawCover),
         progress: readingMatch ? readingMatch.progress : 0,
         volLabel:
           series.unit_type === 'chapters'
@@ -230,14 +281,16 @@
         const series = matchSeries(b);
         const sId = (series && series.id) || b.seriesId || b.id;
         if (!sId || favMap.has(sId)) return;
+        const rawCover = extractRawCover(series, b);
         favMap.set(sId, {
           id: sId,
           seriesId: sId,
           series,
           title: (series && series.title) || b.title || 'Série',
           author: (series && series.author) || b.author || '',
-          cover: resolveCoverUrl((series && series.cover) || b.cover),
-          banner: resolveCoverUrl((series && (series.banner || series.cover)) || b.cover),
+          rawCover,
+          cover: resolveCoverUrl(rawCover),
+          banner: resolveCoverUrl((series && series.banner) || rawCover),
           progress: Math.round(Number(b.progress || 0)),
           volLabel: b.volumeNumber ? `Tome ${b.volumeNumber}` : 'Favori',
           lastReadDate: b.lastReadDate || Date.now(),
@@ -315,8 +368,9 @@
       seriesId: fallbackSeries.id,
       title: fallbackSeries.title,
       author: fallbackSeries.author || '',
-      cover: resolveCoverUrl(fallbackSeries.cover),
-      banner: resolveCoverUrl(fallbackSeries.banner || fallbackSeries.cover),
+      rawCover: extractRawCover(fallbackSeries),
+      cover: resolveCoverUrl(extractRawCover(fallbackSeries)),
+      banner: resolveCoverUrl(fallbackSeries.banner || extractRawCover(fallbackSeries)),
       volLabel: fallbackSeries.unit_type === 'chapters' ? `${fallbackSeries.chapter_count || 1} Ch.` : `${fallbackSeries.volume_count || 1} Vol.`,
       progress: 0,
       lastReadDate: Date.now(),
@@ -339,13 +393,15 @@
       ...state.items.history.slice(0, 2).map((h) => ({
         seriesId: h.seriesId,
         rawBook: h.rawBook,
+        rawCover: h.rawCover || h.cover,
         cover: h.cover,
         title: h.title,
         desc: `Lu ${formatRelativeTime(h.lastReadDate)} • ${h.volLabel}${h.progress > 0 ? ` (${h.progress}%)` : ''}`
       })),
       ...state.catalog.slice(0, 4).map((s) => ({
         seriesId: s.id,
-        cover: resolveCoverUrl(s.cover),
+        rawCover: extractRawCover(s),
+        cover: resolveCoverUrl(extractRawCover(s)),
         title: s.title,
         desc: `${followedIds.has(s.id) ? 'Dans votre liste • ' : 'Nouveauté catalogue • '}${s.unit_type === 'chapters' ? `${s.chapter_count || s.volume_count || 1} Ch.` : `${s.volume_count || 1} Vol.`}`
       }))
@@ -367,9 +423,6 @@
       <section class="nt-bento-frame">
         <!-- GRANDE SCÈNE VISUELLE AVEC DÉCOUPES COURBÉES -->
         <div class="nt-bento-canvas">
-          <div class="nt-bento-canvas-bg" style="${bgUrl ? `background-image:url('${bgUrl}')` : ''}"></div>
-          <div class="nt-bento-canvas-vignette"></div>
-
           <!-- Encoche Haut-Gauche : Onglets pilules -->
           <div class="nt-bento-top-left">
             <div class="nt-bento-avatar-chip" title="${userName}"><i class="fa-solid fa-book-open"></i></div>
@@ -386,30 +439,35 @@
             </div>
           </div>
 
-          <!-- Encoche Sculptée Haut-Droite : Pseudo + Streak/Calendrier -->
-          <div class="nt-bento-top-right">
-            <button type="button" class="nt-bento-streak-trigger" id="ntBentoStreakBtn">
-              <i class="fa-solid fa-fire"></i>
-              <span>${streak} jour${streak > 1 ? 's' : ''}</span>
-              <i class="fa-solid fa-calendar-days" style="color:#818cf8;font-size:12px;"></i>
-            </button>
-            <span class="nt-bento-streak-sub">Espace de ${userName}</span>
-            <div class="nt-bento-cal-popover" id="ntBentoCalPop">${buildCalendarHtml()}</div>
-          </div>
+          <div class="nt-bento-visual-box">
+            <div class="nt-bento-canvas-bg" style="${bgUrl ? `background-image:url('${bgUrl}')` : ''}"></div>
+            <div class="nt-bento-canvas-vignette"></div>
 
-          <!-- Grand titre éditorial sur l'image (bas-droite) -->
-          ${
-            spotlight
-              ? `<div class="nt-bento-artwork-caption">
-                  <div class="nt-bento-artwork-sub">${spotlight.isFallback ? 'À découvrir sur NovelTrad' : `${spotlight.volLabel}${spotlight.progress > 0 ? ` • ${spotlight.progress}% lu` : ''}`}</div>
-                  <h1 class="nt-bento-artwork-title">${spotlight.title}</h1>
-                </div>`
-              : ''
-          }
+            <!-- Encoche Sculptée Haut-Droite : Pseudo + Streak/Calendrier -->
+            <div class="nt-bento-top-right">
+              <button type="button" class="nt-bento-streak-trigger" id="ntBentoStreakBtn">
+                <i class="fa-solid fa-fire"></i>
+                <span>${streak} jour${streak > 1 ? 's' : ''}</span>
+                <i class="fa-solid fa-calendar-days" style="color:#818cf8;font-size:12px;"></i>
+              </button>
+              <span class="nt-bento-streak-sub">Espace de ${userName}</span>
+              <div class="nt-bento-cal-popover" id="ntBentoCalPop">${buildCalendarHtml()}</div>
+            </div>
 
-          <!-- Encoche Sculptée Bas-Gauche -->
-          <div class="nt-bento-cutout-bl">
-            <h2 class="nt-bento-section-kicker">Ma<br>Bibliothèque</h2>
+            <!-- Grand titre éditorial sur l'image (bas-droite) -->
+            ${
+              spotlight
+                ? `<div class="nt-bento-artwork-caption">
+                    <div class="nt-bento-artwork-sub">${spotlight.isFallback ? 'À découvrir sur NovelTrad' : `${spotlight.volLabel}${spotlight.progress > 0 ? ` • ${spotlight.progress}% lu` : ''}`}</div>
+                    <h1 class="nt-bento-artwork-title">${spotlight.title}</h1>
+                  </div>`
+                : ''
+            }
+
+            <!-- Encoche Sculptée Bas-Gauche -->
+            <div class="nt-bento-cutout-bl">
+              <h2 class="nt-bento-section-kicker">Ma<br>Bibliothèque</h2>
+            </div>
           </div>
         </div>
 
@@ -422,7 +480,7 @@
             ${
               spotlight
                 ? `<div class="nt-bento-feature-row">
-                    <img src="${spotlight.cover}" alt="${spotlight.title}" class="nt-bento-feature-cover" id="ntBentoFeatureCover">
+                    <img ${buildCoverImgAttrs(spotlight.rawCover || spotlight.cover, spotlight.title)} alt="${spotlight.title}" class="nt-bento-feature-cover" id="ntBentoFeatureCover">
                     <div class="nt-bento-feature-copy">
                       <h3 class="nt-bento-feature-title">${spotlight.isFallback ? 'Nouvelle lecture' : 'Reprendre<br>maintenant'}</h3>
                       ${
@@ -450,7 +508,7 @@
                 .map(
                   (n, idx) => `
                 <div class="nt-bento-news-row" data-news-idx="${idx}">
-                  <img src="${n.cover}" alt="${n.title}" class="nt-bento-news-thumb" loading="lazy">
+                  <img ${buildCoverImgAttrs(n.rawCover || n.cover, n.title)} alt="${n.title}" class="nt-bento-news-thumb" loading="lazy">
                   <div class="nt-bento-news-copy">
                     <div class="nt-bento-news-title">${n.title}</div>
                     <div class="nt-bento-news-desc">${n.desc}</div>
@@ -536,7 +594,7 @@
             (item, idx) => `
           <article class="nt-bento-card" data-col-idx="${idx}">
             <div class="nt-bento-card-poster">
-              <img src="${item.cover}" alt="${item.title}" loading="lazy">
+              <img ${buildCoverImgAttrs(item.rawCover || item.cover, item.title)} alt="${item.title}" loading="lazy">
               <span class="nt-bento-card-pill">${item.volLabel}</span>
               ${
                 item.progress > 0
