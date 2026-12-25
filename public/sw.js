@@ -1,8 +1,8 @@
 // sw.js - NovelTrad Progressive Web App Service Worker (v10)
 // Stratégie hybride Stale-While-Revalidate & Network-First avec support Hors-ligne complet
 
-const CACHE_NAME = 'noveltrad-pwa-v50';
-const RUNTIME_CACHE = 'noveltrad-runtime-v50';
+const CACHE_NAME = 'noveltrad-pwa-v51';
+const RUNTIME_CACHE = 'noveltrad-runtime-v51';
 
 // Fichiers vitaux de l'App Shell
 const APP_SHELL_ASSETS = [

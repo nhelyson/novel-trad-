@@ -5300,46 +5300,65 @@ app.post('/api/staff/correct-text', async (req, res) => {
     let modified = false;
     let details = {};
 
-    // 1. Mise à jour chirurgicale directe dans le fichier EPUB
+    // 1. Mise à jour chirurgicale directe dans le fichier EPUB (ou patch dynamique pour PDF)
+    let isPdfVolume = false;
     if (fileKey) {
       const fullPath = resolveVolumePath(fileKey);
-      if (fullPath && fs.existsSync(fullPath) && fullPath.endsWith('.epub')) {
-        const patchRes = await EpubPatcher.patchFile(fullPath, originalText, correctedText, { chapterHref });
-        modified = true;
-        details = patchRes;
+      if (fullPath && fs.existsSync(fullPath)) {
+        if (fullPath.toLowerCase().endsWith('.epub')) {
+          const patchRes = await EpubPatcher.patchFile(fullPath, originalText, correctedText, { chapterHref, chapterNum });
+          modified = true;
+          details = patchRes;
 
-        // Invalider le cache des chapitres parsés et de la structure pour ce livre
-        const cleanKey = path.basename(fileKey).replace(/\.(epub|pdf)$/i, '').trim();
-        for (const k of volumeChaptersCache.keys()) {
-          if (k === cleanKey || k.includes(cleanKey) || (fileKey && k.includes(fileKey))) {
-            volumeChaptersCache.delete(k);
+          // Invalider le cache des chapitres parsés et de la structure pour ce livre
+          const cleanKey = path.basename(fileKey).replace(/\.(epub|pdf)$/i, '').trim();
+          for (const k of volumeChaptersCache.keys()) {
+            if (k === cleanKey || k.includes(cleanKey) || (fileKey && k.includes(fileKey))) {
+              volumeChaptersCache.delete(k);
+            }
           }
-        }
-        for (const k of parsedChaptersCache.keys()) {
-          if (k.includes(cleanKey) || (fileKey && k.includes(fileKey))) {
-            parsedChaptersCache.delete(k);
+          for (const k of parsedChaptersCache.keys()) {
+            if (k.includes(cleanKey) || (fileKey && k.includes(fileKey))) {
+              parsedChaptersCache.delete(k);
+            }
           }
+        } else if (fullPath.toLowerCase().endsWith('.pdf')) {
+          isPdfVolume = true;
         }
       }
     }
 
-    // 2. Si c'est un Webnovel en base
-    if (seriesId && chapterNum) {
+    // 2. Si c'est un Webnovel en base (avec recherche tolérante EpubPatcher.patchHtmlString)
+    if (!modified && seriesId && chapterNum) {
       try {
         const catPath = path.join(__dirname, 'data', 'catalog_db.json');
         if (fs.existsSync(catPath)) {
           const cat = JSON.parse(fs.readFileSync(catPath, 'utf8'));
-          const s = (cat.series || []).find(ser => ser.id === seriesId);
-          if (s && s.chapters) {
-            const ch = s.chapters.find(c => parseInt(c.chapter_number || c.num, 10) === parseInt(chapterNum, 10));
-            if (ch && ch.content && ch.content.includes(originalText.trim())) {
-              ch.content = ch.content.split(originalText.trim()).join(correctedText.trim());
-              fs.writeFileSync(catPath, JSON.stringify(cat, null, 2), 'utf8');
-              modified = true;
+          const sItem = (cat.series || []).find(ser => ser.id === seriesId);
+          if (sItem && sItem.chapters) {
+            const ch = sItem.chapters.find(c => parseInt(c.chapter_number || c.num || c.chapterNumber, 10) === parseInt(chapterNum, 10));
+            if (ch && ch.content) {
+              const patched = EpubPatcher.patchHtmlString(ch.content, originalText, correctedText);
+              if (patched.modified) {
+                ch.content = patched.content;
+                fs.writeFileSync(catPath, JSON.stringify(cat, null, 2), 'utf8');
+                modified = true;
+                details = { type: 'webnovel', level: patched.level };
+              }
             }
           }
         }
-      } catch(e) {}
+      } catch(e) {
+        console.warn('[CorrectText] Webnovel patch error:', e.message);
+      }
+    }
+
+    // Refuser les faux succès silencieux si ni l'EPUB, ni le Webnovel, ni un PDF n'a pu être ciblé
+    if (!modified && !isPdfVolume) {
+      return res.status(404).json({
+        success: false,
+        error: "Impossible d'appliquer la correction : fichier EPUB introuvable (clé: " + (fileKey || 'vide') + ") ou passage introuvable dans le chapitre."
+      });
     }
 
     // 3. Enregistrer également dans le système de patchs dynamiques pour synchronisation immédiate
@@ -5362,7 +5381,9 @@ app.post('/api/staff/correct-text', async (req, res) => {
 
     res.json({
       success: true,
-      message: 'Correction appliquée avec succès ! L\'EPUB a été mis à jour.',
+      message: isPdfVolume
+        ? 'Correction enregistrée (patch dynamique PDF appliqué).'
+        : "Correction appliquée avec succès ! L'EPUB a été mis à jour.",
       details
     });
   } catch (err) {

@@ -805,7 +805,7 @@
     const book = window.currentBookRef || {};
     const streamMan = window._streamVolumeManifest || {};
     const volCtx = window._activeVolumeContext || {};
-    return book.fileKey || book.id || book.filePath || book.file_path || streamMan.fileKey || volCtx.volumeKey || '';
+    return streamMan.fileKey || volCtx.volumeKey || book.fileKey || book.file_path || book.filePath || book.id || '';
   }
 
   async function saveCorrection() {
@@ -831,7 +831,13 @@
     const book = window.currentBookRef || {};
     const fileKey = resolveActiveBookKey();
     const seriesId = (window.currentSeries && window.currentSeries.id) || book.seriesId || '';
-    const chapterNum = window.currentChapterNum || book.chapterNumber || 1;
+    let detectedStreamChapter = null;
+    try {
+      const firstMark = matchObj.marks && matchObj.marks[0];
+      const sec = firstMark && firstMark.closest ? firstMark.closest('.stream-chapter-section[data-chapter-num]') : null;
+      if (sec) detectedStreamChapter = parseInt(sec.getAttribute('data-chapter-num'), 10) || null;
+    } catch(e) {}
+    const chapterNum = detectedStreamChapter || window.currentChapterNum || book.chapterNumber || 1;
 
     let chapterHref = '';
     try {
