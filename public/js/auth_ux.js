@@ -20,19 +20,6 @@
     return { level, label: `Sécurité : ${labels[level]}` };
   }
 
-  function showAuthFeedback(msg, type) {
-    const fb = document.getElementById('authFeedback');
-    if (!fb) return;
-    fb.textContent = msg;
-    fb.className = `auth-feedback ${type === 'success' ? 'success' : 'error'}`;
-    fb.classList.remove('hidden');
-  }
-
-  function hideAuthFeedback() {
-    const fb = document.getElementById('authFeedback');
-    if (fb) fb.classList.add('hidden');
-  }
-
   function updateHeading(mode) {
     const titleEl = document.getElementById('ntAuthFormTitle');
     const subEl = document.getElementById('ntAuthFormSub');
@@ -40,9 +27,6 @@
     if (mode === 'register') {
       titleEl.textContent = 'Créer un compte';
       subEl.textContent = 'Rejoignez la communauté et synchronisez vos lectures.';
-    } else if (mode === 'forgot') {
-      titleEl.textContent = 'Mot de passe oublié';
-      subEl.textContent = 'Entrez votre email pour recevoir un lien de réinitialisation.';
     } else {
       titleEl.textContent = 'Bon retour';
       subEl.textContent = 'Connectez-vous pour retrouver votre bibliothèque.';
@@ -53,10 +37,6 @@
     const modal = document.getElementById('authModal');
     if (!modal) return;
 
-    const loginForm = document.getElementById('authLoginForm');
-    const regForm = document.getElementById('authRegisterForm');
-    const forgotForm = document.getElementById('authForgotForm');
-    const tabsBar = modal.querySelector('.auth-tabs');
     const tabLogin = document.getElementById('authTabLogin');
     const tabRegister = document.getElementById('authTabRegister');
 
@@ -111,106 +91,16 @@
     }
 
     // 3. Synchronisation des titres selon l'onglet actif
-    const showForgotMode = () => {
-      hideAuthFeedback();
-      loginForm?.classList.add('hidden');
-      regForm?.classList.add('hidden');
-      tabsBar?.classList.add('hidden');
-      forgotForm?.classList.remove('hidden');
-      const loginEmailVal = document.getElementById('loginEmail')?.value || '';
-      const forgotEmailInput = document.getElementById('forgotEmail');
-      if (forgotEmailInput && loginEmailVal && !forgotEmailInput.value) {
-        forgotEmailInput.value = loginEmailVal;
-      }
-      updateHeading('forgot');
-    };
-
-    const exitForgotMode = (mode) => {
-      hideAuthFeedback();
-      forgotForm?.classList.add('hidden');
-      tabsBar?.classList.remove('hidden');
-      if (mode === 'register') {
-        tabRegister?.click();
-        updateHeading('register');
-      } else {
-        tabLogin?.click();
-        updateHeading('login');
-      }
-    };
-
-    document.getElementById('ntBtnForgotPwd')?.addEventListener('click', (e) => {
-      e.preventDefault();
-      showForgotMode();
-    });
-
-    document.getElementById('ntBtnBackToLogin')?.addEventListener('click', (e) => {
-      e.preventDefault();
-      exitForgotMode('login');
-    });
-
-    tabLogin?.addEventListener('click', () => {
-      forgotForm?.classList.add('hidden');
-      tabsBar?.classList.remove('hidden');
-      updateHeading('login');
-    });
-
-    tabRegister?.addEventListener('click', () => {
-      forgotForm?.classList.add('hidden');
-      tabsBar?.classList.remove('hidden');
-      updateHeading('register');
-    });
-
+    tabLogin?.addEventListener('click', () => updateHeading('login'));
+    tabRegister?.addEventListener('click', () => updateHeading('register'));
     document.getElementById('switchRegisterLink')?.addEventListener('click', () => updateHeading('register'));
     document.getElementById('switchLoginLink')?.addEventListener('click', () => updateHeading('login'));
 
-    // 4. Soumission Mot de passe oublié via Supabase
-    if (forgotForm) {
-      forgotForm.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const email = (document.getElementById('forgotEmail')?.value || '').trim();
-        const submitBtn = document.getElementById('btnForgotSubmit');
-        if (!email) return;
-
-        const client =
-          (window.authManager && window.authManager.client) ||
-          (window.supabaseAuthManager && window.supabaseAuthManager.client);
-
-        if (!client || !client.auth || typeof client.auth.resetPasswordForEmail !== 'function') {
-          showAuthFeedback('Service de réinitialisation indisponible pour le moment.', 'error');
-          return;
-        }
-
-        const origHtml = submitBtn ? submitBtn.innerHTML : '';
-        if (submitBtn) {
-          submitBtn.disabled = true;
-          submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Envoi en cours...';
-        }
-
-        try {
-          const { error } = await client.auth.resetPasswordForEmail(email, {
-            redirectTo: window.location.origin + '/index.html'
-          });
-          if (error) throw error;
-          showAuthFeedback(
-            'Un email de réinitialisation vient d’être envoyé ! Vérifiez votre boîte de réception (et vos spams).',
-            'success'
-          );
-        } catch (err) {
-          showAuthFeedback(err.message || "Impossible d'envoyer l'email de réinitialisation.", 'error');
-        } finally {
-          if (submitBtn) {
-            submitBtn.disabled = false;
-            submitBtn.innerHTML = origHtml;
-          }
-        }
-      });
-    }
-
-    // 5. Compatibilité bouton fermer sur index.html & series.html + touche Échap
+    // 4. Compatibilité bouton fermer sur index.html & series.html + touche Échap
     const closeAuth = () => {
       modal.classList.add('hidden');
       modal.style.display = '';
-      exitForgotMode('login');
+      updateHeading('login');
     };
     modal.querySelector('.nt-auth-close')?.addEventListener('click', closeAuth);
     document.addEventListener('keydown', (e) => {
@@ -219,7 +109,7 @@
       }
     });
 
-    // 6. Fiabilisation du bouton Connexion sur Mobile / PWA (sans dépendre d'un bouton desktop caché)
+    // 5. Fiabilisation du bouton Connexion sur Mobile / PWA (sans dépendre d'un bouton desktop caché)
     const openAuthReliable = (mode = 'login') => {
       const drawer = document.getElementById('navMobileDrawer');
       if (drawer) drawer.classList.remove('open', 'active');
@@ -227,9 +117,8 @@
 
       if (typeof window.openAuthModal === 'function') {
         window.openAuthModal(mode);
-      } else {
-        exitForgotMode(mode);
       }
+      updateHeading(mode);
       modal.classList.remove('hidden');
       modal.style.display = 'flex';
     };

@@ -990,7 +990,6 @@
           <div class="auth-input-group">
             <div class="auth-label-row">
               <label for="loginPassword"><i class="fa-solid fa-lock"></i> Mot de passe</label>
-              <button type="button" class="nt-auth-forgot-link" id="ntBtnForgotPwd">Mot de passe oublié ?</button>
             </div>
             <div class="nt-auth-field-wrap has-eye">
               <input type="password" id="loginPassword" placeholder="••••••••" required autocomplete="current-password">
@@ -1037,22 +1036,6 @@
           </button>
           <p class="auth-switch-text">
             Déjà un compte ? <a href="#" id="switchLoginLink">Se connecter</a>
-          </p>
-        </form>
-
-        <!-- Formulaire Mot de passe oublié -->
-        <form id="authForgotForm" class="auth-form hidden">
-          <div class="auth-input-group">
-            <label for="forgotEmail"><i class="fa-solid fa-envelope"></i> Adresse email du compte</label>
-            <div class="nt-auth-field-wrap">
-              <input type="email" id="forgotEmail" placeholder="votre@email.com" required autocomplete="email">
-            </div>
-          </div>
-          <button type="submit" id="btnForgotSubmit" class="btn btn-primary btn-lg auth-submit-btn">
-            <i class="fa-solid fa-paper-plane"></i> <span>Envoyer le lien</span>
-          </button>
-          <p class="auth-switch-text">
-            <button type="button" id="ntBtnBackToLogin">← Retour à la connexion</button>
           </p>
         </form>
       </div>
@@ -1394,7 +1377,7 @@
   <script src="/js/ad_manager.js?v=20261225v3"></script>
   <script src="/js/growth_ux.js?v=20261225v6"></script>
   <script src="/js/christmas_theme.js?v=20261225v2"></script>
-  <script src="/js/auth_ux.js?v=20261225v2"></script>
+  <script src="/js/auth_ux.js?v=20261225v3"></script>
   <!-- SCRIPT SWITCHER D'ONGLETS SÉRIE (PRO) -->
   <script>
     (function() {
