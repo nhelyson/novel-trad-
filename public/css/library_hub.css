@@ -29,11 +29,15 @@ html.theme-light #libraryModule.library-module-container {
   --bt-accent-glow: rgba(99, 102, 241, 0.38);
 
   max-width: 1220px;
+  width: 100%;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
   gap: 34px;
   color: var(--bt-text);
+  box-sizing: border-box;
+  min-width: 0;
+  overflow-x: hidden;
 }
 
 html.theme-light .nt-bento-page {
@@ -54,7 +58,11 @@ html.theme-light .nt-bento-page {
   padding: 20px 22px 26px 22px;
   border: 1px solid var(--bt-border);
   box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);
-  overflow: visible;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  overflow: hidden;
 }
 
 html.theme-light .nt-bento-frame {
@@ -351,16 +359,21 @@ html.theme-light .nt-bento-frame {
    ========================================================================== */
 .nt-bento-lower {
   display: grid;
-  grid-template-columns: 1.05fr 1fr;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
   gap: 36px;
   padding: 10px 6px 0 6px;
   align-items: start;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
 }
 
 .nt-bento-left-col {
   display: flex;
   flex-direction: column;
   gap: 18px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .nt-bento-lead {
@@ -469,11 +482,15 @@ html.theme-light .nt-bento-frame {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .nt-bento-news-list {
   display: flex;
   flex-direction: column;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .nt-bento-news-row {
@@ -484,6 +501,8 @@ html.theme-light .nt-bento-frame {
   border-bottom: 1px solid var(--bt-hairline);
   cursor: pointer;
   transition: transform 0.18s ease, opacity 0.18s ease;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .nt-bento-news-row:last-child {
@@ -686,7 +705,7 @@ html.theme-light .nt-bento-frame {
    ========================================================================== */
 @media (max-width: 960px) {
   .nt-bento-lower {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 24px;
   }
 
@@ -738,6 +757,8 @@ html.theme-light .nt-bento-frame {
 
   .nt-bento-nav-pill {
     width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
     padding: 4px;
     gap: 4px;
     box-shadow: none;
