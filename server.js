@@ -234,9 +234,9 @@ app.get('/api/cover-proxy', async (req, res) => {
     return res.status(400).send('URL de couverture requise');
   }
 
-  // 1. Validation de securite Anti-SSRF
+  // 1. Validation de securite Anti-SSRF (jamais d'Open Redirect)
   if (!isAllowedCoverUrl(targetUrl)) {
-    return res.redirect(targetUrl);
+    return res.status(403).send('Hôte image non autorisé');
   }
 
   const targetWidth = Math.min(800, Math.max(100, parseInt(req.query.w, 10) || 360));
@@ -267,10 +267,22 @@ app.get('/api/cover-proxy', async (req, res) => {
 
     if (!remoteRes.ok) {
       console.warn(`[CoverProxy] Erreur distante ${remoteRes.status} pour: ${targetUrl}`);
-      return res.redirect(targetUrl);
+      return res.status(404).send('Couverture distante introuvable');
+    }
+
+    const contentType = String(remoteRes.headers.get('content-type') || '').toLowerCase();
+    if (!contentType.startsWith('image/')) {
+      return res.status(415).send('Type de contenu non image refusé');
+    }
+    const contentLen = parseInt(remoteRes.headers.get('content-length') || '0', 10);
+    if (contentLen > 5 * 1024 * 1024) {
+      return res.status(413).send('Image distante trop volumineuse');
     }
 
     const arrayBuffer = await remoteRes.arrayBuffer();
+    if (arrayBuffer.byteLength > 5 * 1024 * 1024) {
+      return res.status(413).send('Image distante trop volumineuse');
+    }
     const imgBuffer = Buffer.from(arrayBuffer);
 
     const sharpInstance = typeof sharp === 'function' ? sharp : require('sharp');
@@ -288,8 +300,8 @@ app.get('/api/cover-proxy', async (req, res) => {
     });
     return res.end(thumbBuf);
   } catch (err) {
-    console.warn("[CoverProxy] Fallback redirect vers URL d'origine:", err.message);
-    return res.redirect(targetUrl);
+    console.warn("[CoverProxy] Erreur récupération image:", err.message);
+    return res.status(502).send('Impossible de récupérer la couverture');
   }
 });
 
@@ -420,7 +432,7 @@ function isSafeBookPath(targetPath) {
       path.normalize(path.join(__dirname, 'data', 'jobs')).toLowerCase()
     ];
 
-    return allowedRoots.some(root => normalized.startsWith(root));
+    return allowedRoots.some(root => normalized === root || normalized.startsWith(root + path.sep));
   } catch(e) {
     return false;
   }
@@ -1021,7 +1033,19 @@ const contributorLimiter = rateLimit({
 });
 
 // Middlewares avec taille de body contrôlée (anti-bombes JSON)
-app.use(cors());
+const ALLOWED_CORS_ORIGINS = new Set([
+  'https://novel-trad.online',
+  'https://www.novel-trad.online',
+  'http://localhost:3000',
+  'http://127.0.0.1:3000'
+]);
+app.use(cors({
+  origin: (origin, cb) => {
+    if (!origin || ALLOWED_CORS_ORIGINS.has(origin)) return cb(null, true);
+    return cb(new Error('Origine CORS non autorisée'));
+  },
+  credentials: true
+}));
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
@@ -1898,272 +1922,24 @@ app.post('/api/library/add-job-to-library', async (req, res) => {
   }
 });
 
-// 2. Sélecteur natif Windows de dossier (FolderBrowserDialog)
-app.post('/api/library/browse-native-folder', async (req, res) => {
-  try {
-    const { execFile } = require('child_process');
-    if (process.platform === 'win32') {
-      const scriptPath = path.join(__dirname, 'scripts', 'pick_folder.ps1');
-      execFile('powershell.exe', ['-STA', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', scriptPath], { timeout: 300000 }, async (err, stdout, stderr) => {
-        if (err || stderr) console.log('[browse-native-folder] Notice:', err ? err.message : '', stderr || '');
-        if (err || !stdout || !stdout.trim()) {
-          return res.json({ success: false, message: 'Sélection annulée.' });
-        }
-        
-        // Extraire toutes les lignes candidates et chercher un dossier réel existant
-        const candidates = stdout.split(/\r?\n/).map(l => l.trim().replace(/^["']|["']$/g, '')).filter(Boolean);
-        const selectedFolder = candidates.reverse().find(p => {
-          try {
-            return fs.existsSync(p) && fs.statSync(p).isDirectory();
-          } catch (e) {
-            return false;
-          }
-        });
-
-        if (!selectedFolder) {
-          console.warn('[browse-native-folder] Dossier non validé à partir de la sortie:', stdout);
-          return res.json({ success: false, message: 'Dossier introuvable.' });
-        }
-
-        const userId = await getUserIdFromRequest(req);
-        const registry = getLibraryRegistry(userId);
-        if (!registry.folders.includes(selectedFolder)) {
-          registry.folders.push(selectedFolder);
-          saveLibraryRegistry(userId, registry);
-          if (LibraryWatcher) {
-            LibraryWatcher.updateWatchedFolders(registry.folders);
-            LibraryWatcher.broadcast('library-updated', { type: 'folder-linked', folder: selectedFolder });
-          }
-        }
-
-        const bookCount = scanDirectoryFiles(selectedFolder).length;
-        res.json({
-          success: true,
-          folderPath: selectedFolder,
-          bookCount,
-          message: `Dossier "${path.basename(selectedFolder)}" connecté (${bookCount} livre(s) détecté(s)) !`
-        });
-      });
-    } else {
-      res.json({ success: false, message: 'Sélecteur natif Windows indisponible sur cet OS.' });
-    }
-  } catch (e) {
-    res.status(500).json({ success: false, message: "Erreur lors de l'ouverture du sélecteur." });
-  }
+// Anciennes routes système locales (désactivées par sécurité)
+app.post('/api/library/browse-native-folder', (req, res) => {
+  return res.status(410).json({ success: false, error: 'Fonctionnalité de dossiers locaux désactivée pour des raisons de sécurité.' });
 });
-
-// 3. Sélecteur natif Windows de fichiers (OpenFileDialog Multi-Sélection)
-app.post('/api/library/browse-native-files', async (req, res) => {
-  try {
-    const { execFile } = require('child_process');
-    if (process.platform === 'win32') {
-      const scriptPath = path.join(__dirname, 'scripts', 'pick_files.ps1');
-      execFile('powershell.exe', ['-STA', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', scriptPath], { timeout: 300000 }, async (err, stdout, stderr) => {
-        if (err || !stdout || !stdout.trim()) {
-          return res.json({ success: false, message: 'Sélection annulée.' });
-        }
-        const lines = stdout.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-        if (lines.length === 0) {
-          return res.json({ success: false, message: 'Aucun fichier sélectionné.' });
-        }
-
-        const userId = await getUserIdFromRequest(req);
-        const registry = getLibraryRegistry(userId);
-        let addedCount = 0;
-        for (const filePath of lines) {
-          if (fs.existsSync(filePath) && !registry.files.includes(filePath)) {
-            const ext = path.extname(filePath).toLowerCase();
-            if (ext === '.epub' || ext === '.pdf') {
-              registry.files.push(filePath);
-              addedCount++;
-            }
-          }
-        }
-
-        if (addedCount > 0) {
-          saveLibraryRegistry(userId, registry);
-          if (LibraryWatcher) {
-            LibraryWatcher.broadcast('library-updated', { type: 'files-linked', count: addedCount });
-          }
-        }
-
-        res.json({
-          success: true,
-          addedCount,
-          message: `${addedCount} fichier(s) lié(s) à la bibliothèque avec succès !`
-        });
-      });
-    } else {
-      res.json({ success: false, message: 'Sélecteur natif Windows indisponible sur cet OS.' });
-    }
-  } catch (e) {
-    res.status(500).json({ success: false, message: "Erreur lors de l'ouverture du sélecteur." });
-  }
+app.post('/api/library/browse-native-files', (req, res) => {
+  return res.status(410).json({ success: false, error: 'Fonctionnalité de dossiers locaux désactivée pour des raisons de sécurité.' });
 });
-
-// Résolution automatique et liaison de dossier en Zéro Copie via sélecteur HTML5 webkitdirectory
-app.post('/api/library/resolve-and-link-folder', async (req, res) => {
-  try {
-    const { folderName, sampleFiles } = req.body;
-    if (!folderName || typeof folderName !== 'string') {
-      return res.status(400).json({ success: false, message: 'Nom de dossier requis.' });
-    }
-
-    const cleanFolderName = path.basename(folderName.trim());
-    const userProfile = process.env.USERPROFILE || process.env.HOME || 'C:\\';
-    
-    // Racines usuelles (Standard, OneDrive, Profil et Disques)
-    const commonRoots = [
-      path.join(userProfile, 'Downloads'),
-      path.join(userProfile, 'Téléchargements'),
-      path.join(userProfile, 'Documents'),
-      path.join(userProfile, 'Desktop'),
-      path.join(userProfile, 'Bureau'),
-      path.join(userProfile, 'OneDrive', 'Documents'),
-      path.join(userProfile, 'OneDrive', 'Desktop'),
-      path.join(userProfile, 'OneDrive', 'Bureau'),
-      path.join(userProfile, 'OneDrive'),
-      userProfile,
-      'C:\\',
-      'D:\\'
-    ];
-
-    let matchedPath = null;
-    let bestMatch = null;
-
-    // 1. Recherche directe dans les dossiers usuels
-    for (const root of commonRoots) {
-      if (!fs.existsSync(root)) continue;
-      const candidate = path.join(root, cleanFolderName);
-      try {
-        if (fs.existsSync(candidate) && fs.statSync(candidate).isDirectory()) {
-          bestMatch = candidate;
-          if (sampleFiles && Array.isArray(sampleFiles) && sampleFiles.length > 0) {
-            const filesInCandidate = fs.readdirSync(candidate);
-            const hasMatch = sampleFiles.some(f => filesInCandidate.includes(f));
-            if (hasMatch) {
-              matchedPath = candidate;
-              break;
-            }
-          } else {
-            matchedPath = candidate;
-            break;
-          }
-        }
-      } catch (e) {}
-    }
-
-    // Si pas de correspondance exacte d'échantillon, mais qu'un dossier du même nom existe dans Downloads/Documents
-    if (!matchedPath && bestMatch) {
-      matchedPath = bestMatch;
-    }
-
-    // 2. Recherche à 1 niveau de profondeur dans Téléchargements et Documents
-    if (!matchedPath) {
-      for (const root of [path.join(userProfile, 'Downloads'), path.join(userProfile, 'Documents')]) {
-        if (!fs.existsSync(root)) continue;
-        try {
-          const subdirs = fs.readdirSync(root, { withFileTypes: true });
-          for (const s of subdirs) {
-            if (s.isDirectory()) {
-              const candidate = path.join(root, s.name, cleanFolderName);
-              if (fs.existsSync(candidate) && fs.statSync(candidate).isDirectory()) {
-                matchedPath = candidate;
-                break;
-              }
-            }
-          }
-        } catch (e) {}
-        if (matchedPath) break;
-      }
-    }
-
-    if (!matchedPath) {
-      return res.json({
-        success: false,
-        notFound: true,
-        message: `Dossier "${cleanFolderName}" introuvable automatiquement dans vos dossiers usuels.`
-      });
-    }
-
-    const userId = await getUserIdFromRequest(req);
-    const registry = getLibraryRegistry(userId);
-    if (!registry.folders.includes(matchedPath)) {
-      registry.folders.push(matchedPath);
-      saveLibraryRegistry(userId, registry);
-      if (LibraryWatcher) {
-        LibraryWatcher.updateWatchedFolders(registry.folders);
-        LibraryWatcher.broadcast('library-updated', { type: 'folder-linked', folder: matchedPath });
-      }
-    }
-
-    const bookCount = scanDirectoryFiles(matchedPath).length;
-    res.json({
-      success: true,
-      folderPath: matchedPath,
-      bookCount,
-      message: `Dossier "${cleanFolderName}" connecté avec succès (${bookCount} livre(s) détecté(s)) !`
-    });
-  } catch (err) {
-    console.error('[ResolveAndLinkFolder Error]', err);
-    res.status(500).json({ success: false, message: err.message });
-  }
+app.post('/api/library/resolve-and-link-folder', (req, res) => {
+  return res.status(410).json({ success: false, error: 'Fonctionnalité de dossiers locaux désactivée pour des raisons de sécurité.' });
 });
-
-app.post('/api/library/add-path', async (req, res) => {
-  let { folderPath } = req.body;
-  if (!folderPath || typeof folderPath !== 'string') {
-    return res.status(400).json({ success: false, message: 'Chemin de dossier requis.' });
-  }
-  folderPath = folderPath.trim();
-  if (!fs.existsSync(folderPath)) {
-    return res.status(400).json({ success: false, message: "Ce dossier n'existe pas ou n'est pas accessible." });
-  }
-
-  const userId = await getUserIdFromRequest(req);
-  const registry = getLibraryRegistry(userId);
-  if (!registry.folders.includes(folderPath)) {
-    registry.folders.push(folderPath);
-    saveLibraryRegistry(userId, registry);
-    if (LibraryWatcher) {
-      LibraryWatcher.updateWatchedFolders(registry.folders);
-      LibraryWatcher.broadcast('library-updated', { type: 'folder-linked', folder: folderPath });
-    }
-  }
-
-  const bookCount = scanDirectoryFiles(folderPath).length;
-  res.json({ success: true, message: `Dossier lié avec succès (${bookCount} livre(s) détecté(s)) !`, registry });
+app.post('/api/library/add-path', (req, res) => {
+  return res.status(410).json({ success: false, error: 'Fonctionnalité de dossiers locaux désactivée pour des raisons de sécurité.' });
 });
-
-app.post('/api/library/remove-path', async (req, res) => {
-  const { folderPath } = req.body;
-  if (!folderPath) return res.status(400).json({ success: false, message: 'Chemin requis.' });
-  
-  const userId = await getUserIdFromRequest(req);
-  const registry = getLibraryRegistry(userId);
-  registry.folders = registry.folders.filter(p => p !== folderPath);
-  saveLibraryRegistry(userId, registry);
-  if (LibraryWatcher) {
-    LibraryWatcher.updateWatchedFolders(registry.folders);
-    LibraryWatcher.broadcast('library-updated', { type: 'folder-unlinked', folder: folderPath });
-  }
-
-  res.json({ success: true, message: 'Dossier détaché de la bibliothèque.' });
+app.post('/api/library/remove-path', (req, res) => {
+  return res.status(410).json({ success: false, error: 'Fonctionnalité de dossiers locaux désactivée pour des raisons de sécurité.' });
 });
-
-app.post('/api/library/remove-file', async (req, res) => {
-  const { filePath } = req.body;
-  if (!filePath) return res.status(400).json({ success: false, message: 'Chemin requis.' });
-
-  const userId = await getUserIdFromRequest(req);
-  const registry = getLibraryRegistry(userId);
-  registry.files = registry.files.filter(f => f !== filePath);
-  saveLibraryRegistry(userId, registry);
-  if (LibraryWatcher) {
-    LibraryWatcher.broadcast('library-updated', { type: 'file-unlinked', file: filePath });
-  }
-
-  res.json({ success: true, message: 'Fichier détaché de la bibliothèque.' });
+app.post('/api/library/remove-file', (req, res) => {
+  return res.status(410).json({ success: false, error: 'Fonctionnalité de dossiers locaux désactivée pour des raisons de sécurité.' });
 });
 
 // 4. Adoption automatique des dossiers Guest lors de la connexion (Option 2)
@@ -5276,12 +5052,6 @@ app.post('/api/staff/correct-text', async (req, res) => {
   try {
     let authUser = await authenticateUser(req);
 
-    // Filet de sécurité développement local : autoriser les requêtes sur localhost
-    const isLocalhost = req.hostname === 'localhost' || req.hostname === '127.0.0.1' || req.ip === '127.0.0.1' || req.ip === '::1';
-    if (!authUser && isLocalhost && process.env.NODE_ENV !== 'production') {
-      authUser = { id: 'local_dev_admin', email: 'admin@noveltrad.com', role: 'ADMIN', is_admin: true, is_contributor: true };
-    }
-
     if (!authUser) {
       return res.status(401).json({ success: false, error: 'Authentification requise.' });
     }
@@ -5396,10 +5166,6 @@ app.post('/api/staff/correct-text', async (req, res) => {
 app.post('/api/staff/restore-epub', async (req, res) => {
   try {
     let authUser = await authenticateUser(req);
-    const isLocalhost = req.hostname === 'localhost' || req.hostname === '127.0.0.1' || req.ip === '127.0.0.1' || req.ip === '::1';
-    if (!authUser && isLocalhost && process.env.NODE_ENV !== 'production') {
-      authUser = { id: 'local_dev_admin', email: 'admin@noveltrad.com', role: 'ADMIN', is_admin: true, is_contributor: true };
-    }
 
     if (!authUser) {
       return res.status(401).json({ success: false, error: 'Authentification requise.' });

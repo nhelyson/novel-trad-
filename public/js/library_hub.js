@@ -24,6 +24,15 @@
     initializedTab: false
   };
 
+  function escapeHtml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
   function toDayKey(ts) {
     const d = new Date(ts || Date.now());
     if (Number.isNaN(d.getTime())) return null;
@@ -425,7 +434,7 @@
         <div class="nt-bento-canvas">
           <!-- Encoche Haut-Gauche : Onglets pilules -->
           <div class="nt-bento-top-left">
-            <div class="nt-bento-avatar-chip" title="${userName}"><i class="fa-solid fa-book-open"></i></div>
+            <div class="nt-bento-avatar-chip" title="${escapeHtml(userName)}"><i class="fa-solid fa-book-open"></i></div>
             <div class="nt-bento-nav-pill" role="tablist">
               ${tabs
                 .map(
@@ -450,7 +459,7 @@
                 <span>${streak} jour${streak > 1 ? 's' : ''}</span>
                 <i class="fa-solid fa-calendar-days" style="color:#818cf8;font-size:12px;"></i>
               </button>
-              <span class="nt-bento-streak-sub">Espace de ${userName}</span>
+              <span class="nt-bento-streak-sub">Espace de ${escapeHtml(userName)}</span>
               <div class="nt-bento-cal-popover" id="ntBentoCalPop">${buildCalendarHtml()}</div>
             </div>
 
@@ -459,7 +468,7 @@
               spotlight
                 ? `<div class="nt-bento-artwork-caption">
                     <div class="nt-bento-artwork-sub">${spotlight.isFallback ? 'À découvrir sur NovelTrad' : `${spotlight.volLabel}${spotlight.progress > 0 ? ` • ${spotlight.progress}% lu` : ''}`}</div>
-                    <h1 class="nt-bento-artwork-title">${spotlight.title}</h1>
+                    <h1 class="nt-bento-artwork-title">${escapeHtml(spotlight.title)}</h1>
                   </div>`
                 : ''
             }
@@ -489,7 +498,7 @@
                               <div class="nt-bento-feature-prog-meta"><span>${spotlight.volLabel}</span><strong>${spotlight.progress}%</strong></div>
                               <div class="nt-bento-prog-track"><div class="nt-bento-prog-fill" style="width:${Math.max(4, spotlight.progress)}%"></div></div>
                             </div>`
-                          : `<span style="font-size:12.5px;color:var(--bt-muted);">${spotlight.author || 'Light Novel VF'}</span>`
+                          : `<span style="font-size:12.5px;color:var(--bt-muted);">${escapeHtml(spotlight.author || 'Light Novel VF')}</span>`
                       }
                       <button type="button" class="nt-bento-pill-cta" id="ntBentoPrimaryCta">
                         <i class="fa-solid fa-play"></i>
@@ -510,8 +519,8 @@
                 <div class="nt-bento-news-row" data-news-idx="${idx}">
                   <img ${buildCoverImgAttrs(n.rawCover || n.cover, n.title)} alt="${n.title}" class="nt-bento-news-thumb" loading="lazy">
                   <div class="nt-bento-news-copy">
-                    <div class="nt-bento-news-title">${n.title}</div>
-                    <div class="nt-bento-news-desc">${n.desc}</div>
+                    <div class="nt-bento-news-title">${escapeHtml(n.title)}</div>
+                    <div class="nt-bento-news-desc">${escapeHtml(n.desc)}</div>
                   </div>
                 </div>`
                 )
@@ -602,8 +611,8 @@
                   : ''
               }
             </div>
-            <div class="nt-bento-card-title">${item.title}</div>
-            <div class="nt-bento-card-sub">${item.progress > 0 ? `${item.progress}% • ` : ''}${item.author || 'Light Novel'}</div>
+            <div class="nt-bento-card-title">${escapeHtml(item.title)}</div>
+            <div class="nt-bento-card-sub">${item.progress > 0 ? `${item.progress}% • ` : ''}${escapeHtml(item.author || 'Light Novel')}</div>
           </article>
         `
           )
