@@ -5518,4 +5518,19 @@ app.listen(PORT, () => {
   }
   // Auto-réparation non-bloquante des synopsis 4s après le démarrage
   setTimeout(autoRepairCatalogSynopses, 4000);
+  // Synchronisation non-bloquante des vues réelles depuis Supabase (series_views)
+  setTimeout(async function syncSupabaseViewsOnStartup() {
+    if (!supabase) return;
+    try {
+      const { data: rows, error } = await supabase.from('series_views').select('series_id, views');
+      if (!error && Array.isArray(rows) && rows.length > 0) {
+        const map = {};
+        for (const r of rows) { if (r && r.series_id) map[r.series_id] = Number(r.views) || 0; }
+        const updated = CatalogService.syncViewsFromMap(map);
+        if (updated > 0) console.log(`[SupabaseSync] ✅ ${updated} compteur(s) de vues synchronisé(s) depuis Supabase.`);
+      }
+    } catch (err) {
+      console.warn('[SupabaseSync] Warning views sync:', err.message);
+    }
+  }, 2000);
 });

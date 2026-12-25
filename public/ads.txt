@@ -1,0 +1,11 @@
+# NovelTrad - Authorized Digital Sellers (ads.txt)
+# https://novel-trad.online/ads.txt
+#
+# Ajoutez ici vos lignes officielles fournies par vos régies publicitaires :
+# - Adsterra : demandez vos lignes ads.txt dans le dashboard Adsterra si activé
+# - Google AdSense (après isolation du sous-domaine +18) :
+#   google.com, pub-XXXXXXXXXXXXXXXX, DIRECT, f08c47fec0942fa0
+# - Ezoic / Journey by Mediavine / Opti Digital : collez le bloc fourni ici
+
+# Placeholder technique prêt pour activation programmatique
+# contact=contact@noveltrad.com

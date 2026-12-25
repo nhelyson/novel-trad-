@@ -1,0 +1,154 @@
+/* ==========================================================================
+   NOVELTRAD — REFONTE ÉDITORIALE DE L'ACCUEIL (UNIFIÉE AVEC SERIES & BIBLIO)
+   Garde la pile de couvertures 3D • Typographie Playfair Display •
+   Pilules genres outline • Podium Or/Argent/Bronze • 0 publicité.
+   ========================================================================== */
+
+/* 1. HERO D'ACCUEIL : IDENTITÉ ÉDITORIALE CINÉMA */
+#homeLnoriHero .home-hero-title {
+  font-family: 'Playfair Display', Georgia, 'Times New Roman', serif !important;
+  font-size: clamp(32px, 4.4vw, 50px) !important;
+  font-weight: 700 !important;
+  line-height: 1.1 !important;
+  letter-spacing: -0.4px !important;
+  color: #ffffff !important;
+  background: none !important;
+  -webkit-background-clip: border-box !important;
+  -webkit-text-fill-color: #ffffff !important;
+  text-shadow: 0 6px 28px rgba(0, 0, 0, 0.65) !important;
+}
+
+#homeLnoriHero .hero-genre-tag {
+  padding: 5px 14px !important;
+  border-radius: 999px !important;
+  background: rgba(15, 23, 42, 0.35) !important;
+  border: 1px solid rgba(255, 255, 255, 0.38) !important;
+  color: #f8fafc !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  backdrop-filter: blur(8px) !important;
+}
+
+#homeLnoriHero .hero-genre-tag:hover {
+  background: rgba(255, 255, 255, 0.14) !important;
+  border-color: #ffffff !important;
+}
+
+/* 2. BANDEAU REPRISE DE LECTURE AFFINÉ */
+#homeResumeBanner.home-resume-banner {
+  border-radius: 18px !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  background: linear-gradient(135deg, rgba(17, 23, 38, 0.9), rgba(11, 15, 26, 0.94)) !important;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.35) !important;
+}
+
+#homeResumeBanner .resume-progress-bar {
+  background: linear-gradient(90deg, #facc15, #f59e0b) !important;
+}
+
+/* 3. BARRE DE GENRES RAPIDE REMONTÉE SOUS LE HERO */
+.nt-home-genres-rail-wrap {
+  max-width: 1320px;
+  margin: -10px auto 34px auto;
+  padding: 0 24px;
+  box-sizing: border-box;
+}
+
+.nt-home-genres-rail {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  overflow-x: auto;
+  padding: 4px 2px 8px 2px;
+  scrollbar-width: none;
+}
+
+.nt-home-genres-rail::-webkit-scrollbar {
+  display: none;
+}
+
+.nt-home-genre-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: rgba(17, 23, 38, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #e2e8f0;
+  font-family: 'Outfit', 'Inter', sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: transform 0.2s ease, border-color 0.2s ease, background 0.2s ease, color 0.2s ease;
+}
+
+.nt-home-genre-chip i {
+  font-size: 12px;
+  color: #818cf8;
+}
+
+.nt-home-genre-chip:hover {
+  transform: translateY(-2px);
+  border-color: rgba(129, 140, 248, 0.55);
+  background: rgba(99, 102, 241, 0.16);
+  color: #ffffff;
+}
+
+html.theme-light .nt-home-genre-chip {
+  background: #ffffff;
+  border-color: rgba(15, 23, 42, 0.1);
+  color: #1e293b;
+}
+
+/* 4. EN-TÊTES DE SECTIONS HARMONISÉS (PLAYFAIR DISPLAY + FILET) */
+.home-lnori-section .home-section-title-wrap {
+  padding-bottom: 14px !important;
+  margin-bottom: 22px !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07) !important;
+}
+
+html.theme-light .home-lnori-section .home-section-title-wrap {
+  border-bottom-color: rgba(15, 23, 42, 0.08) !important;
+}
+
+.home-lnori-section .home-section-title-wrap h2 {
+  font-family: 'Playfair Display', Georgia, serif !important;
+  font-size: clamp(22px, 2.6vw, 28px) !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.3px !important;
+}
+
+/* 5. PODIUM OR / ARGENT / BRONZE SUR TENDANCES & POPULAIRES */
+.is-trending-rank .lnori-rank-badge {
+  font-family: 'Outfit', sans-serif !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.2px !important;
+}
+
+.is-trending-rank .lnori-rank-badge.rank-1 {
+  background: linear-gradient(135deg, #facc15, #eab308) !important;
+  color: #0b0e17 !important;
+  box-shadow: 0 6px 18px rgba(250, 204, 21, 0.45) !important;
+}
+
+.is-trending-rank .lnori-rank-badge.rank-2 {
+  background: linear-gradient(135deg, #e2e8f0, #94a3b8) !important;
+  color: #0b0e17 !important;
+  box-shadow: 0 6px 16px rgba(148, 163, 184, 0.4) !important;
+}
+
+.is-trending-rank .lnori-rank-badge.rank-3 {
+  background: linear-gradient(135deg, #fb923c, #c2410c) !important;
+  color: #ffffff !important;
+  box-shadow: 0 6px 16px rgba(234, 88, 12, 0.4) !important;
+}
+
+@media (max-width: 768px) {
+  .nt-home-genres-rail-wrap {
+    padding: 0 14px;
+    margin: -4px auto 24px auto;
+  }
+}

@@ -1,0 +1,481 @@
+/* ==========================================================================
+   NOVELTRAD — AD LAYOUT, MOBILE DOCK & OPTION 3 IN-READER NAVIGATION
+   Modulaire, zéro conflit, zéro impact sur le design de l'accueil.
+   ========================================================================== */
+
+:root {
+  --nt-g-surface: rgba(17, 23, 38, 0.86);
+  --nt-g-surface-solid: #111726;
+  --nt-g-border: rgba(255, 255, 255, 0.09);
+  --nt-g-text: #f1f5f9;
+  --nt-g-muted: #94a3b8;
+  --nt-g-accent: #6366f1;
+  --nt-g-accent-2: #a855f7;
+  --nt-g-rose: #f43f5e;
+  --nt-g-amber: #f59e0b;
+  --nt-g-emerald: #10b981;
+}
+
+html.theme-light {
+  --nt-g-surface: rgba(255, 255, 255, 0.92);
+  --nt-g-surface-solid: #ffffff;
+  --nt-g-border: rgba(15, 23, 42, 0.1);
+  --nt-g-text: #0f172a;
+  --nt-g-muted: #475569;
+}
+
+/* ==========================================================================
+   1. EMPLACEMENTS PUBLICITAIRES PROPRES (CLS = 0, HAUTE VIEWABILITY)
+   ========================================================================== */
+.nt-ad-slot {
+  width: 100%;
+  max-width: 760px;
+  margin: 24px auto;
+  padding: 12px 16px 16px 16px;
+  border-radius: 16px;
+  background: var(--nt-g-surface);
+  border: 1px solid var(--nt-g-border);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  box-sizing: border-box;
+}
+
+.nt-ad-slot--series {
+  max-width: 100%;
+  margin: 24px 0 28px 0;
+}
+
+.nt-ad-slot--translate {
+  max-width: 360px;
+  margin: 18px auto 4px auto;
+}
+
+.nt-ad-reader-end {
+  max-width: 380px;
+  margin: 28px auto 20px auto;
+}
+
+.nt-ad-header {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--nt-g-border);
+}
+
+.nt-ad-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: var(--nt-g-muted);
+}
+
+/* Hauteur réservée stricte -> CLS = 0 */
+.nt-ad-frame-300x250 {
+  width: 300px;
+  min-height: 250px;
+  height: 250px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: rgba(8, 10, 18, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+
+.nt-ad-frame-300x250:empty::after {
+  content: 'Chargement du sponsor...';
+  font-size: 12px;
+  color: var(--nt-g-muted);
+}
+
+.nt-ad-iframe {
+  width: 300px;
+  height: 250px;
+  border: 0;
+  display: block;
+}
+
+/* ==========================================================================
+   2. NOTICE ADBLOCK DOUCE (SERIES.HTML)
+   ========================================================================== */
+.nt-adblock-notice {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  margin-bottom: 20px;
+  border-radius: 14px;
+  background: rgba(245, 158, 11, 0.1);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+}
+
+.nt-adblock-icon {
+  font-size: 20px;
+  color: #fbbf24;
+  flex-shrink: 0;
+}
+
+.nt-adblock-text {
+  flex: 1;
+}
+
+.nt-adblock-text strong {
+  display: block;
+  font-size: 13.5px;
+  color: var(--nt-g-text);
+  margin-bottom: 2px;
+}
+
+.nt-adblock-text p {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--nt-g-muted);
+  line-height: 1.45;
+}
+
+.nt-adblock-close {
+  background: transparent;
+  border: none;
+  color: var(--nt-g-muted);
+  cursor: pointer;
+  padding: 6px;
+}
+
+/* ==========================================================================
+   3. OPTION 3 — NAVIGATION VOLUMES / CHAPITRES DANS LA LISEUSE
+   ========================================================================== */
+
+/* 3a. Titre cliquable dans la barre supérieure */
+.nt-title-switcher-active {
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  transition: background 0.18s ease;
+}
+
+.nt-title-switcher-active:hover {
+  background: rgba(99, 102, 241, 0.16);
+}
+
+.nt-title-caret {
+  font-size: 11px;
+  opacity: 0.8;
+  flex-shrink: 0;
+}
+
+/* Menu déroulant du sélecteur de volumes/chapitres */
+.nt-unit-dropdown {
+  position: fixed;
+  top: 58px;
+  left: 16px;
+  z-index: 100050;
+  width: min(340px, calc(100vw - 32px));
+  max-height: 70vh;
+  display: none;
+  flex-direction: column;
+  background: var(--nt-g-surface-solid);
+  border: 1px solid rgba(99, 102, 241, 0.35);
+  border-radius: 14px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+  overflow: hidden;
+  color: var(--nt-g-text);
+}
+
+.nt-unit-dropdown.open {
+  display: flex;
+}
+
+.nt-unit-dropdown-head {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--nt-g-border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.nt-unit-dropdown-label {
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: var(--nt-g-muted);
+}
+
+.nt-unit-nav-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.nt-unit-nav-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--nt-g-border);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--nt-g-text);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease;
+}
+
+.nt-unit-nav-btn.primary {
+  background: linear-gradient(135deg, #6366f1, #4f46e5);
+  border-color: transparent;
+  color: #fff;
+}
+
+.nt-unit-nav-btn:hover:not(:disabled) {
+  border-color: rgba(99, 102, 241, 0.55);
+  filter: brightness(1.08);
+}
+
+.nt-unit-nav-btn:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+
+.nt-unit-list {
+  list-style: none;
+  margin: 0;
+  padding: 6px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.nt-unit-list-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 11px;
+  border-radius: 9px;
+  border: none;
+  background: transparent;
+  color: var(--nt-g-text);
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  width: 100%;
+}
+
+.nt-unit-list-item:hover {
+  background: rgba(99, 102, 241, 0.14);
+}
+
+.nt-unit-list-item.current {
+  background: rgba(99, 102, 241, 0.22);
+  color: #c7d2fe;
+  font-weight: 700;
+}
+
+/* 3b. Bloc sélecteur dans le Sommaire (☰) */
+.nt-sidebar-series-box {
+  padding: 12px 14px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid var(--nt-g-border);
+  background: rgba(99, 102, 241, 0.06);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.nt-sidebar-series-select {
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--nt-g-border);
+  background: var(--nt-g-surface-solid);
+  color: var(--nt-g-text);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* 3c. Carte de fin de lecture : Précédent ↔ Suivant */
+.nt-end-unit-nav-card {
+  width: 100%;
+  max-width: 580px;
+  margin: 22px auto 16px auto;
+  padding: 18px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, rgba(99, 102, 241, 0.12), rgba(168, 85, 247, 0.08)), var(--nt-g-surface-solid);
+  border: 1px solid rgba(99, 102, 241, 0.35);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.3);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  box-sizing: border-box;
+}
+
+.nt-end-unit-preview {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  text-align: left;
+}
+
+.nt-next-unit-cover {
+  width: 58px;
+  height: 84px;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  flex-shrink: 0;
+  background: #0b0e17;
+}
+
+.nt-next-unit-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.nt-next-unit-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: #a5b4fc;
+  margin-bottom: 4px;
+}
+
+.nt-next-unit-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--nt-g-text);
+  line-height: 1.3;
+}
+
+.nt-end-unit-buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.nt-end-unit-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 11px 14px;
+  border-radius: 11px;
+  border: 1px solid var(--nt-g-border);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--nt-g-text);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.18s ease, filter 0.18s ease;
+}
+
+.nt-end-unit-btn.primary {
+  border-color: transparent;
+  background: linear-gradient(135deg, #6366f1, #4f46e5);
+  color: #fff;
+  box-shadow: 0 8px 20px rgba(99, 102, 241, 0.35);
+}
+
+.nt-end-unit-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  filter: brightness(1.08);
+}
+
+.nt-end-unit-btn:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+
+/* ==========================================================================
+   4. MOBILE BOTTOM APP BAR (SERIES.HTML)
+   ========================================================================== */
+.nt-mobile-bottom-nav {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  body.nt-has-mobile-bnav {
+    padding-bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .nt-end-unit-buttons {
+    grid-template-columns: 1fr;
+  }
+
+  .nt-mobile-bottom-nav {
+    display: block;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 980;
+    padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px)) 12px;
+    background: rgba(10, 13, 22, 0.92);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border-top: 1px solid rgba(255, 255, 255, 0.09);
+  }
+
+  html.theme-light .nt-mobile-bottom-nav {
+    background: rgba(255, 255, 255, 0.94);
+    border-top-color: rgba(15, 23, 42, 0.1);
+  }
+
+  .nt-mobile-bottom-nav-inner {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4px;
+    max-width: 520px;
+    margin: 0 auto;
+  }
+
+  .nt-bnav-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 6px 4px;
+    border: none;
+    background: transparent;
+    color: var(--nt-g-muted);
+    font-size: 11px;
+    font-weight: 600;
+    text-decoration: none;
+    border-radius: 12px;
+    cursor: pointer;
+    transition: color 0.2s ease, background 0.2s ease;
+  }
+
+  .nt-bnav-btn i {
+    font-size: 17px;
+  }
+
+  .nt-bnav-btn.active {
+    color: #818cf8;
+    background: rgba(99, 102, 241, 0.14);
+  }
+}

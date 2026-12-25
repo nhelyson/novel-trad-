@@ -65,11 +65,10 @@ const parseTime = (val) => {
     return isNaN(t) ? 0 : t;
 };
 
-// Helper date réelle de parution (dernier volume ou publication de l'oeuvre)
+// Helper date réelle de parution (dernier volume/chapitre ou publication — sans biais updated_at)
 const getReleaseTime = (s) => {
     let t = Math.max(
         parseTime(s.approved_at),
-        parseTime(s.updated_at),
         parseTime(s.created_at),
         parseTime(s.releaseDate)
     );
@@ -83,6 +82,16 @@ const getReleaseTime = (s) => {
             if (vt > t) t = vt;
         }
     }
+    if (Array.isArray(s.chapters) && s.chapters.length > 0) {
+        for (const c of s.chapters) {
+            const ct = Math.max(
+                parseTime(c.created_at),
+                parseTime(c.published_at)
+            );
+            if (ct > t) t = ct;
+        }
+    }
+    if (!t) t = parseTime(s.updated_at);
     return t;
 };
 
@@ -460,7 +469,14 @@ class CatalogService {
                 return (a.title || '').localeCompare(b.title || '');
             });
         } else if (sort === 'rating') {
-            list.sort((a, b) => (b.rating || 0) - (a.rating || 0));
+            list.sort((a, b) => {
+                const cA = a.rating_count || (a.ratings_data && a.ratings_data.count) || 0;
+                const cB = b.rating_count || (b.ratings_data && b.ratings_data.count) || 0;
+                if ((cB > 0) !== (cA > 0)) return cB > 0 ? 1 : -1;
+                const rDiff = (parseFloat(b.rating) || 0) - (parseFloat(a.rating) || 0);
+                if (rDiff !== 0) return rDiff;
+                return (b.views || 0) - (a.views || 0);
+            });
         } else if (sort === 'latest') {
             list.sort((a, b) => getReleaseTime(b) - getReleaseTime(a));
         } else if (sort === 'az' || sort === 'title') {
@@ -491,13 +507,16 @@ class CatalogService {
             genres: s.genres || [],
             genres_fr: s.genres_fr || [],
             rating: s.rating || 4.8,
+            rating_count: s.rating_count || (s.ratings_data && s.ratings_data.count) || 0,
             views: s.views || 0,
             likes: s.likes || 0,
             featured: !!s.featured,
             is_original: !!s.is_original,
             cover: s.cover || '',
             formats: s.formats || [],
+            unit_type: s.unit_type || ((s.type || '').toLowerCase() === 'webnovel' ? 'chapters' : 'volumes'),
             volume_count: (Array.isArray(s.volumes) && s.volumes.length > 0) ? s.volumes.length : (s.volume_count || 1),
+            chapter_count: Array.isArray(s.chapters) ? s.chapters.length : (s.chapter_count || 0),
             synopsis: s.synopsis || '',
             synopsis_fr: s.synopsis_fr || s.synopsis || '',
             created_at: s.created_at || 0,
@@ -648,6 +667,21 @@ class CatalogService {
             rating_count: series.rating_count,
             user_score: numScore
         };
+    }
+
+    syncViewsFromMap(viewsMap) {
+        if (!viewsMap || typeof viewsMap !== 'object') return 0;
+        this.loadData();
+        let updated = 0;
+        for (const s of this.data.series) {
+            const remote = Number(viewsMap[s.id]);
+            if (!Number.isNaN(remote) && remote > (s.views || 0)) {
+                s.views = remote;
+                updated++;
+            }
+        }
+        if (updated > 0) this.saveData();
+        return updated;
     }
 
     deleteReview(id, voterKey) {

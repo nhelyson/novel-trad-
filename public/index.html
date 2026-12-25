@@ -94,7 +94,11 @@
   </script>
   <link rel="stylesheet" href="css/noveltrad.app.min.css?v=1793440000000">
   <link rel="stylesheet" href="css/reader_comments.css?v=1793440000000">
-  <link rel="stylesheet" href="css/home_modern_v2.css?v=1793297942537">
+  <link rel="stylesheet" href="css/home_modern_v2.css?v=20261225v3">
+  <link rel="stylesheet" href="css/library_hub.css?v=20261225v3">
+  <link rel="stylesheet" href="css/home_editorial.css?v=20261225">
+  <link rel="stylesheet" href="css/christmas_theme.css?v=20261225">
+  <link rel="stylesheet" href="css/growth_ux.css?v=20261225v3">
     <!-- Console Signature -->
   <script>
     (function() {
@@ -176,41 +180,15 @@
               <span>Actualités</span>
             </button>
 
-            <!-- Menu Déroulant Bibliothèque -->
-            <div class="nav-dropdown" data-nav="library">
-              <button class="nav-item-btn nav-dropdown-trigger" id="navLibraryTrigger">
-                <span>Bibliothèque</span> <i class="fa-solid fa-chevron-down nav-caret"></i>
-              </button>
-              <div class="nav-dropdown-menu">
-                <button id="tabContinueBtn" class="nav-dropdown-link">
-                  <i class="fa-solid fa-play"></i>
-                  <div class="nav-link-text">
-                    <span class="nav-link-title">Continuer la lecture</span>
-                    <span class="nav-link-desc">Reprendre vos lectures en cours</span>
-                  </div>
-                </button>
-                <button id="tabLibraryBtn" class="nav-dropdown-link">
-                  <i class="fa-solid fa-book-open"></i>
-                  <div class="nav-link-text">
-                    <span class="nav-link-title">Ma bibliothèque</span>
-                    <span class="nav-link-desc">Toutes vos séries & volumes</span>
-                  </div>
-                </button>
-                <button id="tabFavoritesBtn" class="nav-dropdown-link">
-                  <i class="fa-solid fa-star"></i>
-                  <div class="nav-link-text">
-                    <span class="nav-link-title">Favoris</span>
-                    <span class="nav-link-desc">Vos titres favoris</span>
-                  </div>
-                </button>
-                <button id="tabReadingHistoryBtn" class="nav-dropdown-link">
-                  <i class="fa-solid fa-book-bookmark"></i>
-                  <div class="nav-link-text">
-                    <span class="nav-link-title">Historique de lecture</span>
-                    <span class="nav-link-desc">Dernières lectures et chapitres</span>
-                  </div>
-                </button>
-              </div>
+            <!-- Accès direct Ma Bibliothèque (Dashboard QG Lecteur) -->
+            <button id="tabLibraryBtn" class="nav-item-btn" title="Ouvrir Ma Bibliothèque">
+              <span>Bibliothèque</span>
+            </button>
+            <div style="display:none !important;" hidden>
+              <button id="navLibraryTrigger"></button>
+              <button id="tabContinueBtn"></button>
+              <button id="tabFavoritesBtn"></button>
+              <button id="tabReadingHistoryBtn"></button>
             </div>
 
             <!-- Menu Déroulant Traduction -->
@@ -527,6 +505,22 @@
             </div>
           </div>
           <button id="resumeActionBtn" class="btn-resume-action"><i class="fa-solid fa-play"></i> Reprendre</button>
+        </div>
+
+        <!-- ACCÈS RAPIDE PAR GENRES SOUS LE HERO -->
+        <div class="nt-home-genres-rail-wrap" aria-label="Explorer par genre">
+          <div class="nt-home-genres-rail">
+            <a href="#catalog?genre=Isekai" class="nt-home-genre-chip"><i class="fa-solid fa-meteor"></i> Isekai</a>
+            <a href="#catalog?genre=Fantaisie" class="nt-home-genre-chip"><i class="fa-solid fa-wand-magic-sparkles"></i> Fantaisie</a>
+            <a href="#catalog?genre=Action" class="nt-home-genre-chip"><i class="fa-solid fa-fire"></i> Action</a>
+            <a href="#catalog?genre=Romance" class="nt-home-genre-chip"><i class="fa-solid fa-heart"></i> Romance</a>
+            <a href="#catalog?genre=Drame" class="nt-home-genre-chip"><i class="fa-solid fa-masks-theater"></i> Drame</a>
+            <a href="#catalog?genre=Comédie" class="nt-home-genre-chip"><i class="fa-solid fa-face-laugh-squint"></i> Comédie</a>
+            <a href="#catalog?genre=Science-Fiction" class="nt-home-genre-chip"><i class="fa-solid fa-rocket"></i> Sci-Fi</a>
+            <a href="#catalog?genre=Mystère" class="nt-home-genre-chip"><i class="fa-solid fa-magnifying-glass"></i> Mystère</a>
+            <a href="#catalog?genre=Tranche de vie" class="nt-home-genre-chip"><i class="fa-solid fa-mug-hot"></i> Tranche de vie</a>
+            <a href="#catalog?genre=Seinen" class="nt-home-genre-chip"><i class="fa-solid fa-dragon"></i> Seinen</a>
+          </div>
         </div>
 
         <!-- SECTION 1 : DERNIÈRES SORTIES & NOUVEAUTÉS -->
@@ -1022,136 +1016,36 @@
       <!-- MODULE 3 : BIBLIOTHÈQUE NOVELTRAD (DESIGN AUTHENTIQUE COMPLET) -->
       <!-- ==================================================================== -->
       <div id="libraryModule" class="module-container library-module-container hidden">
-        <!-- 1. HEADER & LIVE STATS SECTION (CONFORME PHOTO & DESIGN NOVELTRAD) -->
-        <div class="library-header-section">
-          <div class="library-title-group">
-            <div class="library-badge-pill">
-              <span class="pulse-dot"></span>
-              <span>Bibliothèque Personnelle</span>
-            </div>
-            <h1 class="library-main-title">Mes Séries & Romans</h1>
-            <p class="library-main-subtitle">Explorez vos Light Novels, mangas et lectures avec synchronisation en temps réel.</p>
-          </div>
+        <!-- MA BIBLIOTHÈQUE — ÉDITORIAL JAPONAIS À DÉCOUPES COURBÉES (CHARTE NOVELTRAD) -->
+        <div id="ntLibHub" class="nt-bento-page">
+          <div id="ntBentoFrameHost"></div>
 
-          <div class="library-stats-bar">
-            <div class="lib-stat-card">
-              <div class="lib-stat-icon stat-icon-series">
-                <i class="fa-solid fa-layer-group"></i>
-              </div>
-              <div class="lib-stat-info">
-                <span class="lib-stat-value" id="libTotalSeries">0</span>
-                <span class="lib-stat-label">Séries</span>
+          <section class="nt-bento-collection" aria-label="Collection de la bibliothèque">
+            <div class="nt-bento-collection-head">
+              <h2 id="ntBentoCollectionHeading">Lectures en cours</h2>
+              <div class="nt-bento-search">
+                <i class="fa-solid fa-magnifying-glass"></i>
+                <input type="search" id="ntBentoSearchInput" placeholder="Filtrer mes œuvres..." autocomplete="off">
               </div>
             </div>
-
-            <div class="lib-stat-card">
-              <div class="lib-stat-icon stat-icon-vols">
-                <i class="fa-solid fa-book"></i>
-              </div>
-              <div class="lib-stat-info">
-                <span class="lib-stat-value" id="libTotalVolumes">0</span>
-                <span class="lib-stat-label">Volumes</span>
-              </div>
-            </div>
-
-            <div class="lib-stat-card">
-              <div class="lib-stat-icon stat-icon-reading">
-                <i class="fa-solid fa-fire"></i>
-              </div>
-              <div class="lib-stat-info">
-                <span class="lib-stat-value" id="libTotalReading">0</span>
-                <span class="lib-stat-label">En cours</span>
-              </div>
-            </div>
-
-            <div class="lib-stat-card">
-              <div class="lib-stat-icon stat-icon-completed">
-                <i class="fa-solid fa-circle-check"></i>
-              </div>
-              <div class="lib-stat-info">
-                <span class="lib-stat-value" id="libTotalCompleted">0</span>
-                <span class="lib-stat-label">Terminés</span>
-              </div>
-            </div>
-          </div>
+            <div id="ntBentoCollectionHost"></div>
+          </section>
         </div>
 
-        <!-- 2. CONTINUE READING HERO SPOTLIGHT -->
-        <div id="continueReadingHero" class="continue-reading-spotlight hidden">
-          <div id="spotlightBackdrop" class="spotlight-backdrop"></div>
-          <div class="spotlight-content">
-            <div class="spotlight-cover-container">
-              <img id="heroCover" src="" alt="Cover" class="spotlight-cover">
-            </div>
-            <div class="spotlight-info">
-              <span class="spotlight-badge" id="heroFormat"><i class="fa-solid fa-book-open"></i> EPUB</span>
-              <h2 id="spotlightTitle" class="spotlight-title">Titre de lecture</h2>
-              <span class="spotlight-meta" id="heroLastRead">Dernière lecture récente</span>
-              <div class="spotlight-progress-wrap">
-                <div class="spotlight-progress-labels">
-                  <span>Progression globale</span>
-                  <span id="heroProgressText" class="progress-percent">0%</span>
-                </div>
-                <div class="spotlight-progress-bar">
-                  <div id="heroProgressFill" class="spotlight-progress-fill" style="width: 0%;"></div>
-                </div>
-              </div>
-              <button id="heroContinueBtn" class="btn btn-primary spotlight-btn">
-                <i class="fa-solid fa-play"></i> Continuer la lecture
-              </button>
-            </div>
+        <!-- Compatibilité silencieuse pour les anciens scripts bundlés -->
+        <div style="display:none !important;" hidden aria-hidden="true">
+          <span id="libTotalSeries">0</span>
+          <span id="libTotalVolumes">0</span>
+          <span id="libTotalReading">0</span>
+          <span id="libTotalCompleted">0</span>
+          <div id="continueReadingHero"></div>
+          <div id="librarySubMenu">
+            <span id="countAll">0</span><span id="countReading">0</span><span id="countFavorites">0</span><span id="countCompleted">0</span><span id="countEpub">0</span><span id="countPdf">0</span>
           </div>
+          <input type="text" id="librarySearchInput">
+          <select id="librarySortSelect"><option value="lastRead">lastRead</option></select>
+          <div id="libraryGrid"></div>
         </div>
-
-        <!-- 3. TOOLBAR RECHERCHE & ACTIONS -->
-        <div class="library-toolbar">
-          <div class="library-search-wrapper">
-            <i class="fa-solid fa-magnifying-glass search-icon"></i>
-            <input type="text" id="librarySearchInput" placeholder="Rechercher un roman, une série, un auteur..." autocomplete="off">
-            <div id="librarySearchDropdown" class="search-dropdown hidden"></div>
-          </div>
-
-          <div class="library-toolbar-actions">
-            <!-- Inputs cachés pour import direct -->
-            <input type="file" id="importFolderInput" webkitdirectory directory multiple accept=".epub,.pdf" hidden>
-            <input type="file" id="importFilesInput" multiple accept=".epub,.pdf" hidden>
-
-            <button class="btn btn-primary library-add-btn" id="btnSmartAdd" title="Ajouter des livres ou connecter un dossier">
-              <i class="fa-solid fa-plus"></i> <span>Ajouter</span>
-            </button>
-            
-            <button class="btn-icon-glass" id="btnManageFolders" title="Gérer mes dossiers locaux connectés">
-              <i class="fa-solid fa-folder-tree"></i>
-            </button>
-
-            <div class="custom-select-glass">
-              <select id="librarySortSelect">
-                <option value="lastRead">Récemment lus</option>
-                <option value="title">Titre (A → Z)</option>
-                <option value="progress">Progression</option>
-                <option value="added">Date d'ajout</option>
-              </select>
-            </div>
-
-            <div class="view-mode-toggle">
-              <button type="button" id="btnViewGrid" class="view-btn active" title="Vue Grille"><i class="fa-solid fa-border-all"></i></button>
-              <button type="button" id="btnViewList" class="view-btn" title="Vue Liste"><i class="fa-solid fa-list-ul"></i></button>
-            </div>
-          </div>
-        </div>
-
-        <!-- 4. FILTER PILLS BAR -->
-        <div class="library-filter-pills" id="librarySubMenu">
-          <button class="lib-pill active" data-filter="all">Tous <span id="countAll" class="pill-count">0</span></button>
-          <button class="lib-pill" data-filter="reading"><i class="fa-solid fa-fire"></i> En cours <span id="countReading" class="pill-count">0</span></button>
-          <button class="lib-pill" data-filter="favorites"><i class="fa-solid fa-heart"></i> Favoris <span id="countFavorites" class="pill-count">0</span></button>
-          <button class="lib-pill" data-filter="completed"><i class="fa-solid fa-circle-check"></i> Terminés <span id="countCompleted" class="pill-count">0</span></button>
-          <button class="lib-pill" data-filter="epub"><i class="fa-solid fa-book"></i> EPUB <span id="countEpub" class="pill-count">0</span></button>
-          <button class="lib-pill" data-filter="pdf"><i class="fa-regular fa-file-pdf"></i> PDF <span id="countPdf" class="pill-count">0</span></button>
-        </div>
-
-        <!-- 5. GRID SHOWCASE -->
-        <div id="libraryGrid" class="library-grid-showcase"></div>
       </div>
 
       <!-- MODULE SÉRIE (CONTAINER SÉCURISÉ POUR COMPATIBILITÉ) -->
@@ -1281,6 +1175,14 @@
           <div id="inlineKeyBox" class="hidden" style="margin-top: 8px; display: flex; gap: 8px;">
             <input type="password" id="inlineApiKeyInput" placeholder="Nouvelle clé API..." style="padding: 6px 12px; border-radius: var(--radius-sm); border: 1px solid var(--border-color); background: var(--bg-main); color: var(--text-primary); font-size: 12px; width: 200px;">
             <button id="applyInlineKeyBtn" class="btn btn-primary btn-sm">Appliquer</button>
+          </div>
+
+          <!-- Sponsor discret pendant le temps d'attente de traduction -->
+          <div id="ntTranslateAdSlot" class="nt-ad-slot nt-ad-slot--translate" data-ad-slot="translation_progress" data-ad-manual="1" aria-label="Annonce sponsorisée">
+            <div class="nt-ad-header">
+              <span class="nt-ad-badge"><i class="fa-solid fa-rectangle-ad"></i> Sponsorisé • Traduction gratuite</span>
+            </div>
+            <div class="nt-ad-frame-host nt-ad-frame-300x250"></div>
           </div>
         </div>
 
@@ -2200,7 +2102,7 @@
   <script src="js/jszip.min.js?v=1792467041992"></script>
   <script src="js/epub.min.js?v=1792467041992"></script>
   <script src="js/inline_comments.js?v=1793440000000"></script>
-  <script src="js/noveltrad.app.min.js?v=1794066122282"></script>
+  <script src="js/noveltrad.app.min.js?v=20261225v3"></script>
 
   <script>
     if ('serviceWorker' in navigator) {
@@ -2437,6 +2339,10 @@
   </div>
   <script src="/js/reader_search.min.js?v=1793304204687"></script>
   <script src="/js/rewards.min.js?v=1793197762780"></script>
+  <script src="/js/ad_manager.js?v=20261225v2"></script>
+  <script src="/js/growth_ux.js?v=20261225v6"></script>
+  <script src="/js/library_hub.js?v=20261225v3"></script>
+  <script src="/js/christmas_theme.js?v=20261225v2"></script>
   <!-- RACCOURCI CLAVIER RECHERCHE (CTRL+K) -->
   <script>
     document.addEventListener('keydown', function(e) {

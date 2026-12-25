@@ -47,6 +47,7 @@
     if (verified === 'true') {
       if (ageGateModal) ageGateModal.classList.add('hidden');
       loadMatureData();
+      initControlledPopunder();
     } else {
       if (ageGateModal) ageGateModal.classList.remove('hidden');
     }
@@ -60,6 +61,7 @@
         setTimeout(() => ageGateModal.classList.add('hidden'), 250);
       }
       loadMatureData();
+      initControlledPopunder();
     });
   }
 
@@ -515,6 +517,7 @@
   // Init
   // Preload data in background so the UI is ready the moment the user confirms
   loadMatureData();
+      initControlledPopunder();
   
   
   // --- CATALOGUE MATURE (+18) EXPLORER ENGINE ---

@@ -45,7 +45,7 @@
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Nunito+Sans:ital,opsz,wght@0,6..12,300;0,6..12,400;0,6..12,600;0,6..12,700;0,6..12,800;1,6..12,400&family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&family=Nunito+Sans:ital,opsz,wght@0,6..12,300;0,6..12,400;0,6..12,600;0,6..12,700;0,6..12,800;1,6..12,400&family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <!-- Anti-Flicker Theme Detection (Zero Flash) -->
   <script>
@@ -64,6 +64,10 @@
   <link rel="stylesheet" href="css/noveltrad.app.min.css?v=1793440000000">
   <link rel="stylesheet" href="css/reader_comments.css?v=1793440000000">
   <link rel="stylesheet" href="css/series_platform_pro.css?v=2">
+  <link rel="stylesheet" href="css/navbar_shared.css?v=20261225">
+  <link rel="stylesheet" href="css/series_hero_editorial.css?v=20261225v3">
+  <link rel="stylesheet" href="css/christmas_theme.css?v=20261225">
+  <link rel="stylesheet" href="css/growth_ux.css?v=20261225v3">
     <!-- Console Signature -->
   <script>
     (function() {
@@ -122,7 +126,7 @@
           <!-- Liens de navigation épurés et directement accessibles -->
           <div class="topnav-nav-links" id="topnavCenter">
             <!-- Accueil -->
-            <button id="tabHomeBtn" class="nav-item-btn active" title="Accueil">
+            <button id="tabHomeBtn" class="nav-item-btn" title="Accueil">
               <span>Accueil</span>
             </button>
 
@@ -142,41 +146,15 @@
               <button id="tabNewsBtn"></button>
             </div>
 
-            <!-- Menu Déroulant Bibliothèque -->
-            <div class="nav-dropdown" data-nav="library">
-              <button class="nav-item-btn nav-dropdown-trigger" id="navLibraryTrigger">
-                <span>Bibliothèque</span> <i class="fa-solid fa-chevron-down nav-caret"></i>
-              </button>
-              <div class="nav-dropdown-menu">
-                <button id="tabContinueBtn" class="nav-dropdown-link">
-                  <i class="fa-solid fa-play"></i>
-                  <div class="nav-link-text">
-                    <span class="nav-link-title">Continuer la lecture</span>
-                    <span class="nav-link-desc">Reprendre vos lectures en cours</span>
-                  </div>
-                </button>
-                <button id="tabLibraryBtn" class="nav-dropdown-link">
-                  <i class="fa-solid fa-book-open"></i>
-                  <div class="nav-link-text">
-                    <span class="nav-link-title">Ma bibliothèque</span>
-                    <span class="nav-link-desc">Toutes vos séries & volumes</span>
-                  </div>
-                </button>
-                <button id="tabFavoritesBtn" class="nav-dropdown-link">
-                  <i class="fa-solid fa-star"></i>
-                  <div class="nav-link-text">
-                    <span class="nav-link-title">Favoris</span>
-                    <span class="nav-link-desc">Vos titres favoris</span>
-                  </div>
-                </button>
-                <button id="tabReadingHistoryBtn" class="nav-dropdown-link">
-                  <i class="fa-solid fa-book-bookmark"></i>
-                  <div class="nav-link-text">
-                    <span class="nav-link-title">Historique de lecture</span>
-                    <span class="nav-link-desc">Dernières lectures et chapitres</span>
-                  </div>
-                </button>
-              </div>
+            <!-- Accès direct Ma Bibliothèque -->
+            <button id="tabLibraryBtn" class="nav-item-btn" title="Ouvrir Ma Bibliothèque" onclick="window.location.href='index.html#library'">
+              <span>Bibliothèque</span>
+            </button>
+            <div style="display:none !important;" hidden>
+              <button id="navLibraryTrigger"></button>
+              <button id="tabContinueBtn"></button>
+              <button id="tabFavoritesBtn"></button>
+              <button id="tabReadingHistoryBtn"></button>
             </div>
 
             <!-- Menu Déroulant Traduction -->
@@ -206,7 +184,7 @@
             <!-- Espace Mature (+18) -->
             <a href="/mature.html" class="nav-item-btn mature-nav-link" id="navMatureLink" title="Accéder à la Section Mature (+18)">
               <i class="fa-solid fa-fire"></i>
-              <span>Mature (+18)</span>
+              <span>+18</span>
             </a>
           </div>
         </div>
@@ -214,10 +192,13 @@
         <!-- ZONE DROITE : RECHERCHE INTÉGRÉE + PROFIL & MOBILE -->
         <div class="topnav-right-group">
           <!-- Barre de recherche intégrée avec glassmorphism -->
-          <div class="nav-search-wrapper search-input-wrapper" id="navSearchWrapper">
-            <i class="fa-solid fa-magnifying-glass nav-search-icon"></i>
-            <input type="search" name="search_global" id="navGlobalSearchInput" class="nav-search-input" placeholder="Rechercher un roman, auteur..." autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" role="searchbox" aria-autocomplete="none" data-form-type="other" data-lpignore="true" data-1p-ignore="true" data-bwignore="true">
-            <button id="navSearchClearBtn" class="nav-search-clear hidden" title="Effacer"><i class="fa-solid fa-xmark"></i></button>
+          <div class="search-filter-container">
+            <div class="nav-search-wrapper search-input-wrapper" id="navSearchWrapper">
+              <i class="fa-solid fa-magnifying-glass nav-search-icon"></i>
+              <input type="search" name="search_global" id="navGlobalSearchInput" class="nav-search-input" placeholder="Rechercher un roman, auteur, genre..." autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" role="searchbox" aria-autocomplete="none">
+              <kbd class="nav-search-kbd" id="navSearchKbd">Ctrl K</kbd>
+              <button id="navSearchClearBtn" class="nav-search-clear hidden" title="Effacer"><i class="fa-solid fa-xmark"></i></button>
+            </div>
           </div>
 
           <!-- Actions de droite : Loupe mobile, Auth pill, Hamburger -->
@@ -250,6 +231,9 @@
                     <span class="user-dropdown-label">Connecté en tant que</span>
                     <strong class="user-dropdown-email" id="dropdownUserEmail"></strong>
                   </div>
+                  <button class="nav-dropdown-item" id="btnNavDocs" role="menuitem" onclick="window.location.href='/index.html#docs'">
+                    <i class="fa-solid fa-file-pdf"></i> Outils de Traduction
+                  </button>
                   <div class="nav-user-dropdown-divider"></div>
                   <button class="nav-dropdown-item hidden" id="btnNavContributorStudio" role="menuitem">
                     <i class="fa-solid fa-feather-pointed"></i> Studio Contributeur
@@ -425,32 +409,17 @@
         <div class="series-page-banner" id="seriesBanner"></div>
         
         <div class="series-page-content">
-          <div class="series-page-top">
-            <div class="series-page-cover-wrap">
-              <div class="series-cover-ambient-glow" id="seriesCoverGlow"></div>
-              <img src="" alt="Cover" id="seriesCover" class="series-page-cover">
-            </div>
-            <div class="series-page-meta">
-              <!-- Titre principal, badge de catalogue & sous-titre romaji/japonais alternatif -->
+          <!-- HERO ÉDITORIAL CINÉMA (STYLE AFFICHE) -->
+          <div class="nt-hero-editorial-shell">
+            <!-- En-tête : Grand titre Serif + ligne méta séparée par | -->
+            <div class="nt-hero-editorial-header">
               <div class="series-title-row">
-                <h2 id="seriesTitle">Titre de la série</h2>
+                <h1 id="seriesTitle">Titre de la série</h1>
                 <div id="seriesCatalogBadge" class="series-catalog-badge"></div>
               </div>
               <div class="series-subtitle-editorial hidden" id="seriesSubtitle"></div>
 
-              <!-- Tags / Genres minimalistes (Pastels / Monochromes) -->
-              <div class="series-tags" id="seriesTags"></div>
-
-              <!-- Grille aérée de métadonnées éditoriales -->
-              <div class="series-details-grid" id="seriesDetailsGrid">
-                <div class="series-meta-item">
-                  <span class="series-meta-label">Auteur</span>
-                  <span class="series-meta-val" id="seriesAuthor">Inconnu</span>
-                </div>
-                <div class="series-meta-item hidden" id="seriesIllustratorItem">
-                  <span class="series-meta-label">Illustration</span>
-                  <span class="series-meta-val" id="seriesIllustrator">Inconnu</span>
-                </div>
+              <div class="nt-hero-pipe-meta" id="seriesDetailsGrid">
                 <div class="series-meta-item">
                   <span class="series-meta-label">Statut</span>
                   <span class="series-meta-val status-val" id="seriesStatus">
@@ -462,13 +431,65 @@
                   <span class="series-meta-label">Volumes</span>
                   <span class="series-meta-val" id="seriesVolCount">Volumes disponibles</span>
                 </div>
+                <div class="series-meta-item hidden" id="ntHeroOriginItem">
+                  <span class="series-meta-val" id="ntHeroOriginVal">Japon</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Corps 3 colonnes : Couverture | Crédits, Synopsis, Genres, Actions | Score Ring -->
+            <div class="nt-hero-editorial-grid">
+              <div class="series-page-cover-wrap">
+                <div class="series-cover-ambient-glow" id="seriesCoverGlow"></div>
+                <img src="" alt="Cover" id="seriesCover" class="series-page-cover">
               </div>
 
-              <!-- Actions du Hero (Lecture rapide, Favoris, Soumission) -->
-              <div class="series-action-bar" id="seriesActionBar">
-                <button id="btnOpenSubmitCatalog" class="btn-primary btn-submit-catalog hidden">
-                  <i class="fa-solid fa-cloud-arrow-up"></i> <span>Proposer au Catalogue Public</span>
-                </button>
+              <div class="nt-hero-center-col">
+                <div class="nt-hero-credits">
+                  <div class="nt-hero-credit-item">
+                    <span class="nt-hero-credit-label">Auteur</span>
+                    <span class="nt-hero-credit-val" id="seriesAuthor">Inconnu</span>
+                  </div>
+                  <div class="nt-hero-credit-item hidden" id="seriesIllustratorItem">
+                    <span class="nt-hero-credit-label">Illustration</span>
+                    <span class="nt-hero-credit-val" id="seriesIllustrator">Inconnu</span>
+                  </div>
+                </div>
+
+                <div class="nt-hero-synopsis-wrap" id="ntHeroSynopsisWrap">
+                  <p class="nt-hero-synopsis-teaser" id="ntHeroSynopsisTeaser">Chargement du synopsis...</p>
+                  <button type="button" class="nt-hero-synopsis-more hidden" id="ntHeroSynopsisMoreBtn">
+                    <span>Lire tout le synopsis</span> <i class="fa-solid fa-arrow-right"></i>
+                  </button>
+                </div>
+
+                <!-- Tags / Genres en pilules outline -->
+                <div class="series-tags" id="seriesTags"></div>
+
+                <!-- Actions du Hero (Lecture rapide, Favoris, Soumission) -->
+                <div class="series-action-bar" id="seriesActionBar">
+                  <button id="btnOpenSubmitCatalog" class="btn-primary btn-submit-catalog hidden">
+                    <i class="fa-solid fa-cloud-arrow-up"></i> <span>Proposer au Catalogue Public</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Anneau de note circulaire (Score Ring) -->
+              <div class="nt-hero-score-col" id="ntHeroScoreCol">
+                <div class="nt-score-ring-box" aria-label="Note des lecteurs">
+                  <svg class="nt-score-ring-svg" viewBox="0 0 96 96">
+                    <circle class="nt-score-ring-track" cx="48" cy="48" r="40"></circle>
+                    <circle class="nt-score-ring-progress" id="ntScoreRingCircle" cx="48" cy="48" r="40"></circle>
+                  </svg>
+                  <div class="nt-score-ring-value">
+                    <span class="nt-score-number" id="ntScoreRingNumber">4.8</span>
+                    <span class="nt-score-denom">/ 5 ★</span>
+                  </div>
+                </div>
+                <div class="nt-score-caption" id="ntScoreRingCaption">Note lecteurs</div>
+                <div class="nt-score-views-pill hidden" id="ntHeroViewsPill">
+                  <i class="fa-regular fa-eye"></i> <span id="ntHeroViewsVal">0</span>
+                </div>
               </div>
             </div>
           </div>
@@ -509,6 +530,14 @@
               </div>
             </div>
             
+            <!-- EMPLACEMENT SPONSORISÉ BAS DE FICHE SÉRIE -->
+            <div class="nt-ad-slot nt-ad-slot--series" data-ad-slot="series_above_recs" aria-label="Annonce sponsorisée">
+              <div class="nt-ad-header">
+                <span class="nt-ad-badge"><i class="fa-solid fa-rectangle-ad"></i> Sponsorisé • Partenaire</span>
+              </div>
+              <div class="nt-ad-frame-host nt-ad-frame-300x250"></div>
+            </div>
+
             <!-- SECTION : RECOMMANDATIONS SÉRIES SIMILAIRES -->
             <section class="series-recommendations-section" id="seriesRecommendationsSection">
               <div class="series-section-header">
@@ -945,7 +974,7 @@
 
   <!-- Core NovelTrad Application Scripts -->
   <script src="js/inline_comments.js?v=1793440000000"></script>
-  <script src="js/noveltrad.app.min.js?v=1793440000000"></script>
+  <script src="js/noveltrad.app.min.js?v=20261225v3"></script>
   <!-- PWA Service Worker -->
   <script>
     if ('serviceWorker' in navigator) {
@@ -1267,7 +1296,32 @@
     </div>
   </div>
   <script src="/js/reader_search.min.js?v=1793304204687"></script>
+  <!-- MOBILE BOTTOM APP BAR (NAVIGATION NATIVE SMARTPHONE) -->
+  <nav id="ntMobileBottomNav" class="nt-mobile-bottom-nav" aria-label="Navigation mobile">
+    <div class="nt-mobile-bottom-nav-inner">
+      <button type="button" class="nt-bnav-btn" id="ntBnavHome">
+        <i class="fa-solid fa-house"></i>
+        <span>Accueil</span>
+      </button>
+      <button type="button" class="nt-bnav-btn active" id="ntBnavCatalog">
+        <i class="fa-solid fa-compass"></i>
+        <span>Catalogue</span>
+      </button>
+      <button type="button" class="nt-bnav-btn" id="ntBnavLibrary">
+        <i class="fa-solid fa-book-open"></i>
+        <span>Bibliothèque</span>
+      </button>
+      <button type="button" class="nt-bnav-btn" id="ntBnavSearch">
+        <i class="fa-solid fa-magnifying-glass"></i>
+        <span>Recherche</span>
+      </button>
+    </div>
+  </nav>
+
   <script src="/js/rewards.min.js?v=1793197762780"></script>
+  <script src="/js/ad_manager.js?v=20261225v2"></script>
+  <script src="/js/growth_ux.js?v=20261225v5"></script>
+  <script src="/js/christmas_theme.js?v=20261225v2"></script>
   <!-- SCRIPT SWITCHER D'ONGLETS SÉRIE (PRO) -->
   <script>
     (function() {

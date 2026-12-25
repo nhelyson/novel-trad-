@@ -511,7 +511,7 @@
 /* Grille de Cartes Responsive & Aérée */
 .lnori-catalog-grid {
   display: grid !important;
-  grid-template-columns: repeat(auto-fill, minmax(185px, 1fr)) !important;
+  grid-template-columns: repeat(5, minmax(0, 1fr)) !important; /* NT-GRID-5COL */
   gap: 24px !important;
   width: 100% !important;
 }
@@ -2580,5 +2580,13 @@
   .cal-modal-actions button {
     flex: 1 1 auto !important;
     justify-content: center !important;
+  }
+}
+
+/* Responsive intermédiaire sans trous (Tablette 4 col / Grand écran 5 col) */
+@media (max-width: 1100px) and (min-width: 769px) {
+  .lnori-catalog-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    gap: 18px !important;
   }
 }

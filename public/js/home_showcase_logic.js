@@ -498,7 +498,7 @@ initDeckCards() {
         const [latestRes, popularRes, generalRes] = await Promise.all([
           fetch('/api/catalog/explore?sort=latest&limit=24'),
           fetch('/api/catalog/explore?sort=popular&limit=20'),
-          fetch('/api/catalog/explore?limit=100')
+          fetch('/api/catalog/explore?sort=rating&limit=10')
         ]);
         const latestData = await latestRes.json().catch(() => null);
         const popularData = await popularRes.json().catch(() => null);
@@ -595,15 +595,14 @@ initDeckCards() {
         const wrap = document.createElement('div');
         const isTrending = containerId === 'homeTrendingGrid';
         const rankNum = index + 1;
-        if (isTrending) {
-          wrap.classList.add('is-trending-rank');
-          wrap.setAttribute('data-rank', rankNum);
-        }
-        wrap.className = 'lnori-card-wrapper';
+        wrap.className = isTrending ? 'lnori-card-wrapper is-trending-rank' : 'lnori-card-wrapper';
+        if (isTrending) wrap.setAttribute('data-rank', rankNum);
 
         const rawGridCover = series.cover || '';
         const coverSrc = rawGridCover ? (rawGridCover.startsWith('http') ? `/api/cover-proxy?url=${encodeURIComponent(rawGridCover)}&w=360` : rawGridCover) : 'https://placehold.co/400x600/18181b/ffffff?text=Cover';
-        const volCount = (Array.isArray(series.volumes) && series.volumes.length > 0) ? series.volumes.length : (series.volume_count || 1);
+        const isChapterSeries = series.unit_type === 'chapters' || (series.type || '').toLowerCase() === 'webnovel';
+        const volCount = isChapterSeries ? (series.chapter_count || (Array.isArray(series.volumes) && series.volumes.length > 0 ? series.volumes.length : (series.volume_count || 1))) : ((Array.isArray(series.volumes) && series.volumes.length > 0) ? series.volumes.length : (series.volume_count || 1));
+        const unitShortLabel = isChapterSeries ? 'Ch.' : 'Vol.';
         const genres = (series.genres_fr || series.genres || []).slice(0, 3);
 
         let originTag = 'JP';
@@ -619,7 +618,7 @@ initDeckCards() {
               ${isTrending ? `<span class="lnori-rank-badge rank-${rankNum}">#${rankNum}</span>` : ''}
               ${series.is_original ? '<div class="card-bookmark-ribbon" title="Création Originale"><i class="fa-solid fa-feather-pointed"></i><span>ORIGINAL</span></div>' : ''}
               <img src="${coverSrc}" alt="${series.title}" loading="lazy" decoding="async" onload="this.classList.add('loaded')" onerror="this.onerror=null;this.src='https://placehold.co/400x600/18181b/ffffff?text=${encodeURIComponent(series.title)}'">
-              <span class="lnori-card-vol-badge">${volCount} Vol.</span>
+              <span class="lnori-card-vol-badge">${volCount} ${unitShortLabel}</span>
             </div>
             <div class="lnori-card-info">
               <div class="lnori-card-title" title="${series.title}">${series.title}</div>
@@ -632,7 +631,7 @@ initDeckCards() {
             <div class="popup-header">
               <div class="popup-tags-row">
                 <span class="popup-pill ${originTag.toLowerCase()}">${originTag}</span>
-                <span class="popup-pill popup-vol-pill"><i class="fa-solid fa-book"></i> ${volCount} Vol.</span>
+                <span class="popup-pill popup-vol-pill"><i class="fa-solid fa-book"></i> ${volCount} ${unitShortLabel}</span>
               </div>
               <h4 class="popup-title">${series.title}</h4>
               <span class="popup-author">${series.author || 'Auteur Inconnu'}</span>
