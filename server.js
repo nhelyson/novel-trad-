@@ -209,34 +209,167 @@ if (!fs.existsSync(remoteCoversCacheDir)) {
   fs.mkdirSync(remoteCoversCacheDir, { recursive: true });
 }
 
-const ALLOWED_COVER_HOSTS = [
-  's4.anilist.co',
-  'media.kitsu.app',
-  'media.kitsu.io',
-  'uploads.mangadex.org',
-  'cdn.myanimelist.net'
-];
+const dns = require('dns');
+const net = require('net');
 
-function isAllowedCoverUrl(urlStr) {
-  try {
-    const parsed = new URL(urlStr);
-    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return false;
-    const host = parsed.hostname.toLowerCase();
-    return ALLOWED_COVER_HOSTS.some(h => host === h || host.endsWith('.' + h));
-  } catch(e) {
+// Vérification Anti-SSRF stricte sur adresses IPv4 / IPv6 privées, locales ou réservées
+function isPrivateOrReservedIp(ip) {
+  if (!ip || typeof ip !== 'string') return true;
+  let clean = ip.trim().toLowerCase();
+  if (clean.startsWith('::ffff:')) {
+    clean = clean.slice(7);
+  }
+  const ipVersion = net.isIP(clean);
+  if (ipVersion === 4) {
+    const parts = clean.split('.').map(Number);
+    if (parts.length !== 4 || parts.some(n => isNaN(n) || n < 0 || n > 255)) return true;
+    const [a, b] = parts;
+    if (a === 0 || a === 10 || a === 127) return true;
+    if (a === 100 && b >= 64 && b <= 127) return true; // CGNAT
+    if (a === 169 && b === 254) return true; // Link-local / Cloud metadata
+    if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a === 192 && b === 168) return true;
+    if (a === 192 && b === 0 && parts[2] === 0) return true;
+    if (a === 198 && (b === 18 || b === 19)) return true;
+    if (a >= 224) return true; // Multicast & reserved
     return false;
   }
+  if (ipVersion === 6) {
+    if (clean === '::' || clean === '::1') return true;
+    if (clean.startsWith('fc') || clean.startsWith('fd')) return true; // ULA
+    if (/^fe[89ab]/.test(clean)) return true; // Link-local
+    if (clean.startsWith('ff')) return true; // Multicast
+    return false;
+  }
+  return true;
+}
+
+async function validatePublicImageUrl(urlStr) {
+  let parsed;
+  try {
+    parsed = new URL(urlStr);
+  } catch (e) {
+    return { ok: false, reason: 'Format URL invalide' };
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    return { ok: false, reason: 'Protocole non autorisé' };
+  }
+  if (parsed.username || parsed.password) {
+    return { ok: false, reason: 'Identifiants dans URL interdits' };
+  }
+  if (parsed.port && parsed.port !== '80' && parsed.port !== '443') {
+    return { ok: false, reason: 'Port distant non autorisé' };
+  }
+  const hostname = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  if (!hostname || hostname === 'localhost' || hostname.endsWith('.localhost') || hostname.endsWith('.local') || hostname.endsWith('.internal')) {
+    return { ok: false, reason: 'Hôte local interdit' };
+  }
+  if (net.isIP(hostname)) {
+    if (isPrivateOrReservedIp(hostname)) {
+      return { ok: false, reason: 'Adresse IP privée interdite' };
+    }
+    return { ok: true, parsed };
+  }
+  try {
+    const records = await dns.promises.lookup(hostname, { all: true });
+    if (!records || records.length === 0) {
+      return { ok: false, reason: 'Résolution DNS impossible' };
+    }
+    for (const rec of records) {
+      if (isPrivateOrReservedIp(rec.address)) {
+        return { ok: false, reason: 'Résolution DNS vers IP privée interdite' };
+      }
+    }
+    return { ok: true, parsed };
+  } catch (e) {
+    return { ok: false, reason: 'Hôte introuvable' };
+  }
+}
+
+async function fetchSafePublicImage(initialUrl, { timeoutMs = 5000, maxBytes = 5 * 1024 * 1024, maxRedirects = 2, userAgent = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) NovelTrad-Bot/1.0' } = {}) {
+  let currentUrl = initialUrl;
+  for (let hop = 0; hop <= maxRedirects; hop++) {
+    const check = await validatePublicImageUrl(currentUrl);
+    if (!check.ok) {
+      return { errorStatus: 403, errorMessage: check.reason };
+    }
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+    let remoteRes;
+    try {
+      remoteRes = await fetch(currentUrl, {
+        signal: controller.signal,
+        redirect: 'manual',
+        headers: {
+          'User-Agent': userAgent,
+          'Accept': 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8'
+        }
+      });
+    } finally {
+      clearTimeout(timeoutId);
+    }
+
+    if (remoteRes.status >= 300 && remoteRes.status < 400) {
+      const location = remoteRes.headers.get('location');
+      if (!location || hop === maxRedirects) {
+        return { errorStatus: 502, errorMessage: 'Redirection image invalide' };
+      }
+      currentUrl = new URL(location, currentUrl).toString();
+      continue;
+    }
+
+    if (!remoteRes.ok) {
+      return { errorStatus: 404, errorMessage: 'Couverture distante introuvable', upstreamStatus: remoteRes.status };
+    }
+
+    const contentType = String(remoteRes.headers.get('content-type') || '').toLowerCase();
+    if (!contentType.startsWith('image/') || contentType.includes('svg')) {
+      return { errorStatus: 415, errorMessage: 'Type de contenu non image refusé' };
+    }
+
+    const contentLen = parseInt(remoteRes.headers.get('content-length') || '0', 10);
+    if (contentLen > maxBytes) {
+      return { errorStatus: 413, errorMessage: 'Image distante trop volumineuse' };
+    }
+
+    const arrayBuffer = await remoteRes.arrayBuffer();
+    if (arrayBuffer.byteLength > maxBytes) {
+      return { errorStatus: 413, errorMessage: 'Image distante trop volumineuse' };
+    }
+
+    return { buffer: Buffer.from(arrayBuffer), contentType };
+  }
+  return { errorStatus: 502, errorMessage: 'Trop de redirections' };
+}
+
+function extractLocalCoverPath(rawUrl) {
+  if (!rawUrl || typeof rawUrl !== 'string') return null;
+  const trimmed = rawUrl.trim();
+  if (trimmed.startsWith('/uploads/covers/')) {
+    const cleanName = path.basename(trimmed.split('?')[0]);
+    return cleanName ? '/uploads/covers/' + encodeURIComponent(cleanName) : null;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    const host = parsed.hostname.toLowerCase();
+    if ((host === 'novel-trad.online' || host === 'www.novel-trad.online' || host === 'localhost' || host === '127.0.0.1') && parsed.pathname.startsWith('/uploads/covers/')) {
+      const cleanName = path.basename(parsed.pathname);
+      return cleanName ? '/uploads/covers/' + encodeURIComponent(cleanName) : null;
+    }
+  } catch (e) {}
+  return null;
 }
 
 app.get('/api/cover-proxy', async (req, res) => {
   const targetUrl = req.query.url;
-  if (!targetUrl) {
+  if (!targetUrl || typeof targetUrl !== 'string') {
     return res.status(400).send('URL de couverture requise');
   }
 
-  // 1. Validation de securite Anti-SSRF (jamais d'Open Redirect)
-  if (!isAllowedCoverUrl(targetUrl)) {
-    return res.status(403).send('Hôte image non autorisé');
+  // 0. Raccourci sécurisé pour les couvertures locales (/uploads/covers/...)
+  const localCoverRedirect = extractLocalCoverPath(targetUrl);
+  if (localCoverRedirect) {
+    return res.redirect(302, localCoverRedirect);
   }
 
   const targetWidth = Math.min(800, Math.max(100, parseInt(req.query.w, 10) || 360));
@@ -244,49 +377,25 @@ app.get('/api/cover-proxy', async (req, res) => {
   const cacheKey = crypto.createHash('md5').update(`${targetWidth}_${targetUrl}`).digest('hex');
   const cachedPath = path.join(remoteCoversCacheDir, `${cacheKey}.webp`);
 
-  // 2. Cache HIT : Envoi immediat en stream
+  // 1. Cache HIT : Envoi immédiat en stream
   if (fs.existsSync(cachedPath)) {
     res.setHeader('Content-Type', 'image/webp');
     res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
     return fs.createReadStream(cachedPath).pipe(res);
   }
 
-  // 3. Cache MISS : Telechargement et conversion WebP Sharp
+  // 2. Cache MISS : Téléchargement sécurisé Anti-SSRF (DNS + redirections validées) et conversion WebP Sharp
   try {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 4000); // 4s timeout
-
-    const remoteRes = await fetch(targetUrl, {
-      signal: controller.signal,
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) NovelTrad-Bot/1.0',
-        'Accept': 'image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8'
+    const fetched = await fetchSafePublicImage(targetUrl, { timeoutMs: 5000, maxBytes: 5 * 1024 * 1024, maxRedirects: 2 });
+    if (fetched.errorStatus) {
+      if (fetched.upstreamStatus) {
+        console.warn(`[CoverProxy] Erreur distante ${fetched.upstreamStatus} pour: ${targetUrl}`);
       }
-    });
-    clearTimeout(timeoutId);
-
-    if (!remoteRes.ok) {
-      console.warn(`[CoverProxy] Erreur distante ${remoteRes.status} pour: ${targetUrl}`);
-      return res.status(404).send('Couverture distante introuvable');
+      return res.status(fetched.errorStatus).send(fetched.errorMessage);
     }
-
-    const contentType = String(remoteRes.headers.get('content-type') || '').toLowerCase();
-    if (!contentType.startsWith('image/')) {
-      return res.status(415).send('Type de contenu non image refusé');
-    }
-    const contentLen = parseInt(remoteRes.headers.get('content-length') || '0', 10);
-    if (contentLen > 5 * 1024 * 1024) {
-      return res.status(413).send('Image distante trop volumineuse');
-    }
-
-    const arrayBuffer = await remoteRes.arrayBuffer();
-    if (arrayBuffer.byteLength > 5 * 1024 * 1024) {
-      return res.status(413).send('Image distante trop volumineuse');
-    }
-    const imgBuffer = Buffer.from(arrayBuffer);
 
     const sharpInstance = typeof sharp === 'function' ? sharp : require('sharp');
-    const thumbBuf = await sharpInstance(imgBuffer)
+    const thumbBuf = await sharpInstance(fetched.buffer)
       .resize({ width: targetWidth, withoutEnlargement: true })
       .webp({ quality: 80, effort: 4 })
       .toBuffer();
@@ -300,7 +409,7 @@ app.get('/api/cover-proxy', async (req, res) => {
     });
     return res.end(thumbBuf);
   } catch (err) {
-    console.warn("[CoverProxy] Erreur récupération image:", err.message);
+    console.warn('[CoverProxy] Erreur récupération image:', err.message);
     return res.status(502).send('Impossible de récupérer la couverture');
   }
 });
@@ -3509,69 +3618,38 @@ app.put('/api/auth/profile', requireAuth, async (req, res) => {
 
 
 
-// GET /api/proxy-image - Safe image proxy for Canvas quote cards (Hardened Anti-SSRF)
+// GET /api/proxy-image - Safe image proxy for Canvas quote cards (Hardened Anti-SSRF + DNS + size cap)
 app.get('/api/proxy-image', async (req, res) => {
   try {
     const rawUrl = req.query.url;
     if (!rawUrl || typeof rawUrl !== 'string') {
-      return res.status(400).send('URL d\'image requise.');
+      return res.status(400).send("URL d'image requise.");
     }
 
-    let parsed;
-    try {
-      parsed = new URL(rawUrl);
-    } catch(e) {
-      return res.status(400).send('Format d\'URL invalide.');
+    const localCover = extractLocalCoverPath(rawUrl);
+    if (localCover) {
+      return res.redirect(302, localCover);
     }
 
-    // N\'autoriser que HTTP et HTTPS
-    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-      return res.status(400).send('Protocole non autorisé.');
-    }
-
-    // Protection Anti-SSRF : blocage strict des hôtes locaux et adresses privées
-    const hostname = parsed.hostname.toLowerCase();
-    const isPrivateOrLoopback = 
-      hostname === 'localhost' ||
-      hostname === '127.0.0.1' ||
-      hostname === '::1' ||
-      hostname === '0.0.0.0' ||
-      hostname.endsWith('.localhost') ||
-      hostname.endsWith('.local') ||
-      /^10\./.test(hostname) ||
-      /^192\.168\./.test(hostname) ||
-      /^172\.(1[6-9]|2[0-9]|3[0-1])\./.test(hostname) ||
-      /^169\.254\./.test(hostname); // Cloud metadata IP
-
-    if (isPrivateOrLoopback) {
-      return res.status(403).send('Accès aux adresses privées ou locales interdit.');
-    }
-
-    // Interdire les ports internes non standards pour les images
-    if (parsed.port && parsed.port !== '80' && parsed.port !== '443') {
-      return res.status(403).send('Port distant non autorisé.');
-    }
-
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 5000); // 5 secondes max
-
-    const response = await fetch(rawUrl, {
-      signal: controller.signal,
-      headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) NovelTrad-QuoteProxy/1.0' }
+    const fetched = await fetchSafePublicImage(rawUrl, {
+      timeoutMs: 5000,
+      maxBytes: 5 * 1024 * 1024,
+      maxRedirects: 2,
+      userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) NovelTrad-QuoteProxy/1.0'
     });
-    clearTimeout(timeout);
+    if (fetched.errorStatus) {
+      return res.status(fetched.errorStatus).send(fetched.errorMessage);
+    }
 
-    if (!response.ok) return res.status(response.status).send('Erreur chargement image distante.');
-
-    const contentType = (response.headers.get('content-type') || '').toLowerCase();
-    // Restriction absolue aux formats images
     const allowedTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/gif'];
-    const safeType = allowedTypes.find(t => contentType.startsWith(t)) || 'image/jpeg';
+    const safeType = allowedTypes.find(t => fetched.contentType.startsWith(t));
+    if (!safeType) {
+      return res.status(415).send('Format image non autorisé.');
+    }
 
     res.setHeader('Content-Type', safeType);
     res.setHeader('Cache-Control', 'public, max-age=86400');
-    const buffer = await response.arrayBuffer();
-    res.send(Buffer.from(buffer));
+    res.send(fetched.buffer);
   } catch (e) {
     res.status(500).send('Erreur proxy image: ' + e.message);
   }
