@@ -323,7 +323,7 @@ async function fetchSafePublicImage(initialUrl, { timeoutMs = 5000, maxBytes = 5
     }
 
     const contentType = String(remoteRes.headers.get('content-type') || '').toLowerCase();
-    if (!contentType.startsWith('image/') || contentType.includes('svg')) {
+    if (!contentType.startsWith('image/') || (contentType.includes('svg') && check.parsed.hostname.toLowerCase() !== 'placehold.co')) {
       return { errorStatus: 415, errorMessage: 'Type de contenu non image refusé' };
     }
 

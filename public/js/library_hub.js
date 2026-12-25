@@ -94,7 +94,7 @@
   function extractRawCover(obj, fallbackObj) {
     const pick = (o) => {
       if (!o || typeof o !== 'object') return '';
-      return (
+      const candidate = (
         o.cover ||
         o.cover_url ||
         o.coverUrl ||
@@ -104,23 +104,29 @@
         o.banner ||
         ''
       );
+      return String(candidate || '').trim();
     };
-    return String(pick(obj) || pick(fallbackObj) || '').trim();
+    const primary = pick(obj);
+    const secondary = pick(fallbackObj);
+    if (primary && !primary.includes('placehold.co')) return primary;
+    if (secondary && !secondary.includes('placehold.co')) return secondary;
+    return primary || secondary || '';
   }
 
   function resolveCoverUrl(raw) {
     if (!raw || raw === 'null' || raw === 'undefined') {
-      return 'https://placehold.co/400x600/111625/818cf8?text=NovelTrad';
+      return 'https://placehold.co/400x600/111625/818cf8/png?text=NovelTrad';
     }
     const str = String(raw).trim();
     if (str.startsWith('data:') || str.startsWith('blob:') || str.startsWith('/api/')) {
       return str;
     }
     if (str.startsWith('http://') || str.startsWith('https://')) {
-      // Ne jamais proxifier notre propre origine ou localhost (le proxy bloque les ports non-80/443)
+      // Ne jamais proxifier notre propre origine, localhost ou les placeholders SVG (placehold.co)
       if (
         str.startsWith(window.location.origin) ||
-        /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i.test(str)
+        /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i.test(str) ||
+        /^https?:\/\/placehold\.co\//i.test(str)
       ) {
         return str;
       }
