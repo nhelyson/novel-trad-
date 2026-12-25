@@ -2860,6 +2860,14 @@ app.post('/api/catalog/series/:id/delete-review', requireAdmin, async (req, res)
 
 // Cache mémoire pour les couvertures extraites (accélération 0ms)
 const CoverCache = new Map();
+const MAX_COVER_CACHE_ENTRIES = 150;
+function setCoverCacheBounded(key, val) {
+  if (CoverCache.size >= MAX_COVER_CACHE_ENTRIES) {
+    const oldestKey = CoverCache.keys().next().value;
+    if (oldestKey !== undefined) CoverCache.delete(oldestKey);
+  }
+  setCoverCacheBounded(key, val);
+}
 
 // ==========================================================================
 // UNIFIED FILE & COVER SERVING (Local Library, Catalog, Jobs & External)
@@ -2918,30 +2926,34 @@ app.get(['/api/download-job/:jobId', '/api/download-job/:jobId/*'], async (req, 
         const p = Buffer.from(base64Part, 'base64').toString('utf8');
         const allowedBase = path.resolve(__dirname, 'data', 'local_library');
         const resolvedP = path.resolve(p);
-        if (resolvedP.startsWith(allowedBase) && fs.existsSync(resolvedP) && fs.statSync(resolvedP).isFile()) {
+        if (resolvedP.startsWith(allowedBase + path.sep) && fs.existsSync(resolvedP) && fs.statSync(resolvedP).isFile()) {
           targetFilePath = resolvedP;
         }
       } catch(e) {}
     }
 
-    // Fichier dans data/local_library
+    // Fichier dans data/local_library (anti-traversal strict)
     if (!targetFilePath) {
+      const localBase = path.resolve(__dirname, 'data', 'local_library');
       for (const candidate of [cleanId, decodedCleanId, jobId, decodedJobId]) {
         if (!candidate) continue;
-        const p = path.join(__dirname, 'data', 'local_library', candidate);
-        if (fs.existsSync(p) && fs.statSync(p).isFile()) {
+        const safeName = path.basename(String(candidate));
+        const p = path.resolve(localBase, safeName);
+        if (p.startsWith(localBase + path.sep) && fs.existsSync(p) && fs.statSync(p).isFile()) {
           targetFilePath = p;
           break;
         }
       }
     }
 
-    // Fichier dans data/catalog
+    // Fichier dans data/catalog (anti-traversal strict)
     if (!targetFilePath) {
+      const catalogBase = path.resolve(__dirname, 'data', 'catalog');
       for (const candidate of [cleanId, decodedCleanId, jobId, decodedJobId]) {
         if (!candidate) continue;
-        const p = path.join(__dirname, 'data', 'catalog', candidate);
-        if (fs.existsSync(p) && fs.statSync(p).isFile()) {
+        const safeName = path.basename(String(candidate));
+        const p = path.resolve(catalogBase, safeName);
+        if (p.startsWith(catalogBase + path.sep) && fs.existsSync(p) && fs.statSync(p).isFile()) {
           targetFilePath = p;
           break;
         }
@@ -2977,7 +2989,7 @@ app.get(['/api/download-job/:jobId', '/api/download-job/:jobId/*'], async (req, 
             const firstKey = CoverCache.keys().next().value;
             CoverCache.delete(firstKey);
           }
-          CoverCache.set(jobId, { buffer: outBuf, mediaType: mime });
+          setCoverCacheBounded(jobId, { buffer: outBuf, mediaType: mime });
 
           res.setHeader('Content-Type', mime);
           res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
@@ -3027,7 +3039,7 @@ app.get(['/api/download-job/:jobId', '/api/download-job/:jobId/*'], async (req, 
             const firstKey = CoverCache.keys().next().value;
             CoverCache.delete(firstKey);
           }
-          CoverCache.set(jobId, { buffer: webpBuf, mediaType: 'image/webp' });
+          setCoverCacheBounded(jobId, { buffer: webpBuf, mediaType: 'image/webp' });
 
           res.setHeader('Content-Type', 'image/webp');
           res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
@@ -3858,19 +3870,27 @@ const handleCoverUpload = async (req, res) => {
             console.log(`[Contributor] Couverture téléversée (fichier) par ${req.user.email || req.user.id}: ${coverUrl}`);
             return res.json({ success: true, url: coverUrl, filename: req.file.filename });
         }
-        // Fallback Base64 JSON (Canvas export)
+        // Fallback Base64 JSON (validation stricte image raster + ré-encodage Sharp <= 5 Mo)
         if (req.body && req.body.image && typeof req.body.image === 'string' && req.body.image.startsWith('data:image/')) {
-            const match = req.body.image.match(/^data:image\/([a-zA-Z0-9+]+);base64,(.+)$/);
-            if (match) {
-                const ext = match[1] === 'jpeg' ? '.jpg' : (match[1] === 'png' ? '.png' : '.webp');
-                const buffer = Buffer.from(match[2], 'base64');
-                const filename = `cover_${Date.now()}_${Math.random().toString(36).substr(2, 6)}${ext}`;
-                const filepath = path.join(coverUploadDir, filename);
-                fs.writeFileSync(filepath, buffer);
-                const coverUrl = `/uploads/covers/${filename}`;
-                console.log(`[Contributor] Couverture téléversée (base64) par ${req.user.email || req.user.id}: ${coverUrl}`);
-                return res.json({ success: true, url: coverUrl, filename });
+            const match = req.body.image.match(/^data:image\/(jpeg|jpg|png|webp);base64,([A-Za-z0-9+/=\r\n]+)$/i);
+            if (!match) {
+                return res.status(400).json({ success: false, error: 'Format image non supporté (JPG, PNG ou WEBP uniquement).' });
             }
+            const rawBuffer = Buffer.from(match[2], 'base64');
+            if (rawBuffer.length > 5 * 1024 * 1024) {
+                return res.status(413).json({ success: false, error: 'Image trop volumineuse (max 5 Mo).' });
+            }
+            const sharpInstance = typeof sharp === 'function' ? sharp : require('sharp');
+            const cleanWebp = await sharpInstance(rawBuffer)
+                .resize({ width: 1200, withoutEnlargement: true })
+                .webp({ quality: 86 })
+                .toBuffer();
+            const filename = `cover_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.webp`;
+            const filepath = path.join(coverUploadDir, filename);
+            fs.writeFileSync(filepath, cleanWebp);
+            const coverUrl = `/uploads/covers/${filename}`;
+            console.log(`[Contributor] Couverture téléversée (base64->webp) par ${req.user.email || req.user.id}: ${coverUrl}`);
+            return res.json({ success: true, url: coverUrl, filename });
         }
         return res.status(400).json({ success: false, error: 'Aucune image valide fournie.' });
     } catch (e) {
@@ -3956,7 +3976,7 @@ app.post('/api/contributor/novels', contributorLimiter, requireContributor, asyn
             type: type || 'light_novel',
             status: 'releasing',
             status_fr: 'En cours',
-            publication_status: publication_status || 'DRAFT',
+            publication_status: ((req.user.role || '').toUpperCase() === 'ADMIN' && publication_status) ? publication_status : 'DRAFT',
             unit_type: req.body.unit_type === 'chapter' ? 'chapter' : 'volume',
             allow_download: (req.body.allow_download !== false && req.body.allow_download !== 'false'),
             genres: Array.isArray(genres) ? genres : (genres ? [genres] : ['Fantaisie']),
@@ -4000,12 +4020,11 @@ const handleUpdateNovel = async (novelId, req, res) => {
         const novel = (data.series || []).find(s => s.id === novelId);
 
         if (!novel) return res.status(404).json({ success: false, error: 'Roman introuvable.' });
-        const isOwnerOrAdmin = (!novel.created_by || novel.created_by === req.user.id || req.user.role === 'ADMIN');
-        const isPublishedCatalog = (novel.publication_status || 'PUBLISHED').toUpperCase() === 'PUBLISHED';
+        const isAdminRole = (req.user.role || '').toUpperCase() === 'ADMIN';
+        const isOwnerOrAdmin = isAdminRole || (novel.created_by && novel.created_by === req.user.id);
 
-        // Un contributeur peut ajouter un tome à son propre roman OU à un roman déjà publié au catalogue
-        if (!isOwnerOrAdmin && !isPublishedCatalog) {
-            return res.status(403).json({ success: false, error: 'Ce roman n\'est pas encore publié au catalogue pour accepter des contributions externes.' });
+        if (!isOwnerOrAdmin) {
+            return res.status(403).json({ success: false, error: "Vous ne pouvez modifier que vos propres romans (utilisez l'ajout de volume pour contribuer à une série publiée)." });
         }
 
         if (title) novel.title = title.trim();
@@ -4955,7 +4974,14 @@ app.get('/api/admin/stats', requireAdmin, async (req, res) => {
 // =============================================================================
 
 // POST /api/reports/translation - Soumettre un signalement d'erreur de traduction
-app.post('/api/reports/translation', async (req, res) => {
+const reportLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 15,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, error: 'Trop de signalements envoyés. Merci de patienter quelques minutes.' }
+});
+app.post('/api/reports/translation', reportLimiter, async (req, res) => {
   try {
     const authUser = await authenticateUser(req);
     const payload = {

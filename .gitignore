@@ -20,6 +20,8 @@ supabase/.temp/
 *env.txt
 
 data/local_library/
+data/users_roles.json
+private/
 bin/*.zip
 
 public/audio/*.mp3
