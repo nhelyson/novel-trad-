@@ -195,7 +195,7 @@
       ) {
         return str;
       }
-      return `/api/cover-proxy?url=${encodeURIComponent(str)}&w=420`;
+      return `/api/cover-proxy?url=${encodeURIComponent(str)}&w=360`;
     }
     return str.startsWith('/') ? str : '/' + str;
   }
