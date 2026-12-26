@@ -1,17 +1,22 @@
-/**
- * NovelTrad — Ma Bibliothèque (Éditorial Japonais à Découpes Courbées)
- * Architecture Bento Cutout inspirée de la maquette, 100% charte NovelTrad.
- * Aspire automatiquement toute l'activité du lecteur (lectures, favoris, terminés,
- * historique, calendrier de lecture & streak, nouveautés).
- */
-(function () {
-  'use strict';
+/* ==========================================================================
+   NOVELTRAD — MA BIBLIOTHÈQUE HUB (REFONTE ÉDITORIALE + LISTES UTILISATEUR)
+   - Corrige la lecture de getAllLocalLibrary() + getFavorites()
+   - En-tête sobre + Carte Reprendre compacte + Onglets + Grille 5 colonnes
+   - Listes personnalisées créées par l'utilisateur dans "Ma Liste"
+   ========================================================================== */
 
-  const READING_DAYS_KEY = 'nt_reader_activity_days';
+(function () {
+  if (window.__ntLibraryHubLoaded) return;
+  window.__ntLibraryHubLoaded = true;
+
+  const DAYS_STORAGE_KEY = 'noveltrad_reading_days_v1';
+  const CUSTOM_LISTS_KEY = 'noveltrad_custom_lists_v1';
 
   const state = {
-    tab: 'reading', // reading | favorites | completed | history
+    tab: 'reading',
+    sort: 'recent',
     search: '',
+    activeCustomListId: 'all',
     catalog: [],
     catalogMap: new Map(),
     items: {
@@ -21,11 +26,13 @@
       history: []
     },
     readingDays: new Set(),
-    initializedTab: false
+    customLists: [],
+    initializedTab: false,
+    bound: false
   };
 
   function escapeHtml(str) {
-    return String(str || '')
+    return String(str == null ? '' : str)
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')
@@ -35,66 +42,126 @@
 
   function toDayKey(ts) {
     const d = new Date(ts || Date.now());
-    if (Number.isNaN(d.getTime())) return null;
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    if (isNaN(d.getTime())) return null;
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
   }
 
   function loadStoredDays() {
     try {
-      const arr = JSON.parse(localStorage.getItem(READING_DAYS_KEY) || '[]');
-      if (Array.isArray(arr)) arr.forEach((d) => state.readingDays.add(d));
+      const raw = JSON.parse(localStorage.getItem(DAYS_STORAGE_KEY) || '[]');
+      if (Array.isArray(raw)) raw.forEach((k) => state.readingDays.add(k));
+    } catch (_) {}
+  }
+
+  function saveStoredDays() {
+    try {
+      const list = [...state.readingDays].sort().slice(-120);
+      localStorage.setItem(DAYS_STORAGE_KEY, JSON.stringify(list));
     } catch (_) {}
   }
 
   function recordReadingDay(ts) {
-    const key = toDayKey(ts || Date.now());
-    if (!key) return;
-    state.readingDays.add(key);
-    try {
-      localStorage.setItem(READING_DAYS_KEY, JSON.stringify([...state.readingDays].slice(-120)));
-    } catch (_) {}
+    const k = toDayKey(ts);
+    if (k && !state.readingDays.has(k)) {
+      state.readingDays.add(k);
+      saveStoredDays();
+    }
   }
 
   function computeStreak() {
     let streak = 0;
-    const cursor = new Date();
-    for (let i = 0; i < 60; i++) {
-      const k = toDayKey(cursor.getTime());
-      if (state.readingDays.has(k)) {
+    const d = new Date();
+    d.setHours(0, 0, 0, 0);
+    for (let i = 0; i < 90; i++) {
+      const key = toDayKey(d.getTime());
+      if (state.readingDays.has(key)) {
         streak++;
-        cursor.setDate(cursor.getDate() - 1);
       } else if (i === 0) {
-        cursor.setDate(cursor.getDate() - 1);
+        // Aujourd'hui pas encore lu : on vérifie à partir d'hier
       } else {
         break;
       }
+      d.setDate(d.getDate() - 1);
     }
     return streak;
   }
 
-  function getUserDisplayName() {
+  // ── LISTES PERSONNALISÉES UTILISATEUR ─────────────────────────────────────
+  function loadCustomLists() {
     try {
-      const auth = window.authManager || window.supabaseAuthManager;
-      const user = auth && (auth.currentUser || (auth.currentSession && auth.currentSession.user));
-      if (user) {
-        const meta = user.user_metadata || {};
-        if (meta.username || meta.display_name || meta.full_name) {
-          return meta.username || meta.display_name || meta.full_name;
-        }
-        if (user.email) return user.email.split('@')[0];
-      }
-      const pill = document.getElementById('navUserEmail');
-      if (pill && pill.textContent && pill.textContent.trim()) {
-        return pill.textContent.trim().split('@')[0];
+      const raw = JSON.parse(localStorage.getItem(CUSTOM_LISTS_KEY) || '[]');
+      if (Array.isArray(raw)) {
+        state.customLists = raw.filter((l) => l && l.id && l.name && Array.isArray(l.seriesIds));
+        return;
       }
     } catch (_) {}
-    return 'Lecteur';
+    state.customLists = [];
   }
 
+  function saveCustomLists() {
+    try {
+      localStorage.setItem(CUSTOM_LISTS_KEY, JSON.stringify(state.customLists));
+    } catch (_) {}
+  }
+
+  function createCustomList() {
+    const name = window.prompt('Nom de votre nouvelle liste (ex. À lire, Coups de cœur, Isekai) :');
+    if (!name || !name.trim()) return;
+    const cleanName = name.trim().slice(0, 32);
+    const id = 'list_' + Date.now().toString(36);
+    state.customLists.push({ id, name: cleanName, seriesIds: [] });
+    saveCustomLists();
+    state.activeCustomListId = id;
+    renderCollection();
+  }
+
+  function deleteCustomList(listId) {
+    const target = state.customLists.find((l) => l.id === listId);
+    if (!target) return;
+    if (!window.confirm(`Supprimer la liste « ${target.name} » ? (Les romans restent dans Ma Liste)`)) return;
+    state.customLists = state.customLists.filter((l) => l.id !== listId);
+    saveCustomLists();
+    if (state.activeCustomListId === listId) state.activeCustomListId = 'all';
+    renderCollection();
+  }
+
+  function assignSeriesToList(seriesId, title) {
+    if (state.customLists.length === 0) {
+      const name = window.prompt(`Aucune liste perso créée. Entrez un nom de liste pour y ajouter « ${title} » :`);
+      if (!name || !name.trim()) return;
+      const id = 'list_' + Date.now().toString(36);
+      state.customLists.push({ id, name: name.trim().slice(0, 32), seriesIds: [seriesId] });
+      saveCustomLists();
+      renderCollection();
+      return;
+    }
+
+    const choices = state.customLists
+      .map((l, idx) => `${idx + 1}. ${l.name}${l.seriesIds.includes(seriesId) ? ' ✓ (déjà dedans)' : ''}`)
+      .join('\n');
+    const answer = window.prompt(`Choisissez le numéro de la liste pour « ${title} » (re-sélectionner pour retirer) :\n${choices}`);
+    if (!answer) return;
+    const idx = parseInt(answer.trim(), 10) - 1;
+    const list = state.customLists[idx];
+    if (!list) return;
+
+    if (list.seriesIds.includes(seriesId)) {
+      list.seriesIds = list.seriesIds.filter((id) => id !== seriesId);
+    } else {
+      list.seriesIds.push(seriesId);
+    }
+    saveCustomLists();
+    renderCollection();
+  }
+
+  // ── COVERS & HELPERS ──────────────────────────────────────────────────────
   function extractRawCover(obj, fallbackObj) {
     const pick = (o) => {
       if (!o || typeof o !== 'object') return '';
-      const candidate = (
+      const candidate =
         o.cover ||
         o.cover_url ||
         o.coverUrl ||
@@ -102,8 +169,7 @@
         (o.metadata && (o.metadata.cover || o.metadata.cover_url)) ||
         (Array.isArray(o.volumes) && o.volumes[0] && (o.volumes[0].cover || o.volumes[0].cover_url)) ||
         o.banner ||
-        ''
-      );
+        '';
       return String(candidate || '').trim();
     };
     const primary = pick(obj);
@@ -122,7 +188,6 @@
       return str;
     }
     if (str.startsWith('http://') || str.startsWith('https://')) {
-      // Ne jamais proxifier notre propre origine, localhost ou les placeholders SVG (placehold.co)
       if (
         str.startsWith(window.location.origin) ||
         /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i.test(str) ||
@@ -130,7 +195,7 @@
       ) {
         return str;
       }
-      return `/api/cover-proxy?url=${encodeURIComponent(str)}&w=640`;
+      return `/api/cover-proxy?url=${encodeURIComponent(str)}&w=420`;
     }
     return str.startsWith('/') ? str : '/' + str;
   }
@@ -139,7 +204,7 @@
     const resolved = resolveCoverUrl(rawCover);
     const directFallback =
       rawCover && /^https?:\/\//i.test(String(rawCover)) ? String(rawCover).replace(/"/g, '&quot;') : '';
-    const placeholder = `https://placehold.co/400x600/111625/818cf8?text=${encodeURIComponent((title || 'NovelTrad').slice(0, 24))}`;
+    const placeholder = `https://placehold.co/400x600/111625/818cf8/png?text=${encodeURIComponent((title || 'NovelTrad').slice(0, 20))}`;
     const safeDirect = directFallback.replace(/'/g, "\\'");
     const safePlaceholder = placeholder.replace(/'/g, "\\'");
     const onerror = directFallback
@@ -161,7 +226,7 @@
   async function loadCatalog() {
     if (state.catalog.length > 0) return;
     try {
-      const res = await fetch('/api/catalog/explore?sort=latest&limit=100');
+      const res = await fetch('/api/catalog/explore?sort=latest&limit=120');
       if (!res.ok) return;
       const data = await res.json();
       const list = Array.isArray(data.series) ? data.series : [];
@@ -182,11 +247,13 @@
 
   async function collectUserActivity() {
     loadStoredDays();
+    loadCustomLists();
     await loadCatalog();
 
     let books = [];
     let history = [];
     let localLib = [];
+    let favoritesStore = [];
 
     try {
       if (window.libraryDB) {
@@ -196,8 +263,14 @@
         if (typeof window.libraryDB.getAllHistory === 'function') {
           history = (await window.libraryDB.getAllHistory()) || [];
         }
-        if (typeof window.libraryDB.getLocalLibrary === 'function') {
+        // FIX : library_db.js expose getAllLocalLibrary() (et pas getLocalLibrary())
+        if (typeof window.libraryDB.getAllLocalLibrary === 'function') {
+          localLib = (await window.libraryDB.getAllLocalLibrary()) || [];
+        } else if (typeof window.libraryDB.getLocalLibrary === 'function') {
           localLib = (await window.libraryDB.getLocalLibrary()) || [];
+        }
+        if (typeof window.libraryDB.getFavorites === 'function') {
+          favoritesStore = (await window.libraryDB.getFavorites()) || [];
         }
       }
     } catch (_) {}
@@ -223,8 +296,6 @@
       const title = (series && series.title) || raw.title || 'Roman';
       const rawCover = extractRawCover(series, raw);
       const rawBanner = (series && series.banner) || rawCover;
-      const cover = resolveCoverUrl(rawCover);
-      const banner = resolveCoverUrl(rawBanner);
       const author = (series && series.author) || raw.author || '';
       const volLabel = raw.volumeNumber
         ? `Tome ${raw.volumeNumber}`
@@ -239,8 +310,8 @@
         title,
         author,
         rawCover,
-        cover,
-        banner,
+        cover: resolveCoverUrl(rawCover),
+        banner: resolveCoverUrl(rawBanner),
         progress: pct,
         volLabel,
         lastReadDate: lastTs,
@@ -263,14 +334,21 @@
       }
     });
 
+    // MA LISTE : construite par l'utilisateur (getAllLocalLibrary + getFavorites + favoris)
     const favMap = new Map();
-    localLib.forEach((item) => {
+    const pushToFavMap = (item) => {
+      if (!item) return;
       const series = matchSeries(item) || item;
-      const sId = series.id || item.seriesId || item.id;
+      const sId = (series && series.id) || item.seriesId || item.id;
       if (!sId || favMap.has(sId)) return;
-      const readingMatch = bySeriesReading.get(sId);
       const fullSeries = state.catalogMap.get(sId) || series;
+      const readingMatch = bySeriesReading.get(sId);
       const rawCover = extractRawCover(fullSeries, item);
+      const unitCount =
+        fullSeries.unit_type === 'chapters' || fullSeries.unit_type === 'chapter'
+          ? `${fullSeries.chapter_count || fullSeries.volume_count || 1} Ch.`
+          : `${fullSeries.volume_count || (fullSeries.volumes && fullSeries.volumes.length) || 1} Vol.`;
+
       favMap.set(sId, {
         id: sId,
         seriesId: sId,
@@ -281,37 +359,15 @@
         cover: resolveCoverUrl(rawCover),
         banner: resolveCoverUrl(fullSeries.banner || rawCover),
         progress: readingMatch ? readingMatch.progress : 0,
-        volLabel:
-          series.unit_type === 'chapters'
-            ? `${series.chapter_count || series.volume_count || 1} Ch.`
-            : `${series.volume_count || (series.volumes && series.volumes.length) || 1} Vol.`,
-        lastReadDate: readingMatch ? readingMatch.lastReadDate : item.addedAt || Date.now(),
+        volLabel: readingMatch ? readingMatch.volLabel : unitCount,
+        lastReadDate: readingMatch ? readingMatch.lastReadDate : item.addedAt || item.timestamp || Date.now(),
         rawBook: readingMatch ? readingMatch.rawBook : null
       });
-    });
+    };
 
-    books
-      .filter((b) => b.isFavorite || b.favorite)
-      .forEach((b) => {
-        const series = matchSeries(b);
-        const sId = (series && series.id) || b.seriesId || b.id;
-        if (!sId || favMap.has(sId)) return;
-        const rawCover = extractRawCover(series, b);
-        favMap.set(sId, {
-          id: sId,
-          seriesId: sId,
-          series,
-          title: (series && series.title) || b.title || 'Série',
-          author: (series && series.author) || b.author || '',
-          rawCover,
-          cover: resolveCoverUrl(rawCover),
-          banner: resolveCoverUrl((series && series.banner) || rawCover),
-          progress: Math.round(Number(b.progress || 0)),
-          volLabel: b.volumeNumber ? `Tome ${b.volumeNumber}` : 'Favori',
-          lastReadDate: b.lastReadDate || Date.now(),
-          rawBook: b
-        });
-      });
+    localLib.forEach(pushToFavMap);
+    favoritesStore.forEach(pushToFavMap);
+    books.filter((b) => b.isFavorite || b.favorite).forEach(pushToFavMap);
 
     state.items.reading = [...bySeriesReading.values()];
     state.items.favorites = [...favMap.values()];
@@ -345,6 +401,27 @@
     document.getElementById('tabCatalogBtn')?.click();
   }
 
+  async function removeFromMyList(seriesId, title) {
+    try {
+      if (window.libraryDB && typeof window.libraryDB.removeFromLocalLibrary === 'function') {
+        await window.libraryDB.removeFromLocalLibrary(seriesId);
+      }
+      if (window.libraryDB && typeof window.libraryDB.removeFavorite === 'function') {
+        await window.libraryDB.removeFavorite(seriesId).catch(() => {});
+      }
+      state.customLists.forEach((l) => {
+        l.seriesIds = l.seriesIds.filter((id) => id !== seriesId);
+      });
+      saveCustomLists();
+      if (window.authManager && typeof window.authManager.showToast === 'function') {
+        window.authManager.showToast(`« ${title} » retiré de votre liste.`);
+      }
+      await refreshHub();
+    } catch (e) {
+      console.warn('[LibraryHub] Remove error:', e);
+    }
+  }
+
   function buildCalendarHtml() {
     const now = new Date();
     const year = now.getFullYear();
@@ -365,7 +442,7 @@
 
     return `
       <div class="nt-cal-head">
-        <span class="nt-cal-month">${monthName}</span>
+        <span class="nt-cal-month">${escapeHtml(monthName)}</span>
         <span class="nt-cal-sub"><i class="fa-solid fa-fire"></i> ${streak} j</span>
       </div>
       <div class="nt-cal-weekdays"><span>Lu</span><span>Ma</span><span>Me</span><span>Je</span><span>Ve</span><span>Sa</span><span>Di</span></div>
@@ -373,27 +450,12 @@
     `;
   }
 
-  function renderBentoFrame() {
-    const frameHost = document.getElementById('ntBentoFrameHost');
-    if (!frameHost) return;
+  function renderHeaderAndTabs() {
+    const host = document.getElementById('ntBentoFrameHost');
+    if (!host) return;
 
-    const latestRead = state.items.reading[0] || state.items.favorites[0] || null;
-    const fallbackSeries = state.catalog[0] || null;
-    const spotlight = latestRead || (fallbackSeries && {
-      seriesId: fallbackSeries.id,
-      title: fallbackSeries.title,
-      author: fallbackSeries.author || '',
-      rawCover: extractRawCover(fallbackSeries),
-      cover: resolveCoverUrl(extractRawCover(fallbackSeries)),
-      banner: resolveCoverUrl(fallbackSeries.banner || extractRawCover(fallbackSeries)),
-      volLabel: fallbackSeries.unit_type === 'chapters' ? `${fallbackSeries.chapter_count || 1} Ch.` : `${fallbackSeries.volume_count || 1} Vol.`,
-      progress: 0,
-      lastReadDate: Date.now(),
-      isFallback: true
-    });
-
-    const userName = getUserDisplayName();
     const streak = computeStreak();
+    const latestRead = state.items.reading[0] || null;
 
     const tabs = [
       { id: 'reading', label: 'En cours', count: state.items.reading.length },
@@ -402,148 +464,91 @@
       { id: 'history', label: 'Historique', count: state.items.history.length }
     ];
 
-    // 3 lignes épurées pour ACTIVITÉ & SORTIES (style NEWS de la maquette)
-    const followedIds = new Set(state.items.favorites.map((f) => f.seriesId));
-    const newsPool = [
-      ...state.items.history.slice(0, 2).map((h) => ({
-        seriesId: h.seriesId,
-        rawBook: h.rawBook,
-        rawCover: h.rawCover || h.cover,
-        cover: h.cover,
-        title: h.title,
-        desc: `Lu ${formatRelativeTime(h.lastReadDate)} • ${h.volLabel}${h.progress > 0 ? ` (${h.progress}%)` : ''}`
-      })),
-      ...state.catalog.slice(0, 4).map((s) => ({
-        seriesId: s.id,
-        rawCover: extractRawCover(s),
-        cover: resolveCoverUrl(extractRawCover(s)),
-        title: s.title,
-        desc: `${followedIds.has(s.id) ? 'Dans votre liste • ' : 'Nouveauté catalogue • '}${s.unit_type === 'chapters' ? `${s.chapter_count || s.volume_count || 1} Ch.` : `${s.volume_count || 1} Vol.`}`
-      }))
-    ];
-    const dedupNews = [];
-    const seenNews = new Set();
-    for (const n of newsPool) {
-      const k = n.seriesId || n.title;
-      if (!seenNews.has(k)) {
-        seenNews.add(k);
-        dedupNews.push(n);
-      }
-      if (dedupNews.length >= 3) break;
-    }
-
-    const bgUrl = spotlight ? (spotlight.banner || spotlight.cover).replace(/'/g, "\\'") : '';
-
-    frameHost.innerHTML = `
-      <section class="nt-bento-frame">
-        <!-- GRANDE SCÈNE VISUELLE AVEC DÉCOUPES COURBÉES -->
-        <div class="nt-bento-canvas">
-          <!-- Encoche Haut-Gauche : Onglets pilules -->
-          <div class="nt-bento-top-left">
-            <div class="nt-bento-avatar-chip" title="${escapeHtml(userName)}"><i class="fa-solid fa-book-open"></i></div>
-            <div class="nt-bento-nav-pill" role="tablist">
-              ${tabs
-                .map(
-                  (t) => `
-                <button type="button" class="nt-bento-tab ${state.tab === t.id ? 'active' : ''}" data-bento-tab="${t.id}" role="tab">
-                  <span>${t.label}</span>
-                  <span class="nt-bento-tab-cnt">${t.count}</span>
-                </button>`
-                )
-                .join('')}
-            </div>
+    const resumeHtml = latestRead
+      ? `
+      <section class="nt-lib-resume-card" aria-label="Reprendre la lecture">
+        <div class="nt-lib-resume-glow" style="background-image:url('${(latestRead.banner || latestRead.cover).replace(/'/g, "\\'")}')"></div>
+        <img ${buildCoverImgAttrs(latestRead.rawCover || latestRead.cover, latestRead.title)} alt="${escapeHtml(latestRead.title)}" class="nt-lib-resume-cover" id="ntLibResumeCover">
+        <div class="nt-lib-resume-body">
+          <span class="nt-lib-resume-kicker"><i class="fa-solid fa-clock-rotate-left"></i> Reprendre votre lecture</span>
+          <h2 class="nt-lib-resume-title" translate="no">${escapeHtml(latestRead.title)}</h2>
+          <div class="nt-lib-resume-meta">
+            <span>${escapeHtml(latestRead.volLabel)}</span>
+            ${latestRead.author ? `<span class="nt-lib-dot">•</span><span>${escapeHtml(latestRead.author)}</span>` : ''}
+            <span class="nt-lib-dot">•</span>
+            <span>${formatRelativeTime(latestRead.lastReadDate)}</span>
           </div>
-
-          <div class="nt-bento-visual-box">
-            <div class="nt-bento-canvas-bg" style="${bgUrl ? `background-image:url('${bgUrl}')` : ''}"></div>
-            <div class="nt-bento-canvas-vignette"></div>
-
-            <!-- Encoche Sculptée Haut-Droite : Pseudo + Streak/Calendrier -->
-            <div class="nt-bento-top-right">
-              <button type="button" class="nt-bento-streak-trigger" id="ntBentoStreakBtn">
-                <i class="fa-solid fa-fire"></i>
-                <span>${streak} jour${streak > 1 ? 's' : ''}</span>
-                <i class="fa-solid fa-calendar-days" style="color:#818cf8;font-size:12px;"></i>
-              </button>
-              <span class="nt-bento-streak-sub">Espace de ${escapeHtml(userName)}</span>
-              <div class="nt-bento-cal-popover" id="ntBentoCalPop">${buildCalendarHtml()}</div>
-            </div>
-
-            <!-- Grand titre éditorial sur l'image (bas-droite) -->
-            ${
-              spotlight
-                ? `<div class="nt-bento-artwork-caption">
-                    <div class="nt-bento-artwork-sub">${spotlight.isFallback ? 'À découvrir sur NovelTrad' : `${spotlight.volLabel}${spotlight.progress > 0 ? ` • ${spotlight.progress}% lu` : ''}`}</div>
-                    <h1 class="nt-bento-artwork-title">${escapeHtml(spotlight.title)}</h1>
-                  </div>`
-                : ''
-            }
-
-            <!-- Encoche Sculptée Bas-Gauche -->
-            <div class="nt-bento-cutout-bl">
-              <h2 class="nt-bento-section-kicker">Ma<br>Bibliothèque</h2>
-            </div>
-          </div>
-        </div>
-
-        <!-- PARTIE BASSE DU CADRE : REPRENDRE (GAUCHE) + ACTIVITÉ & SORTIES (DROITE) -->
-        <div class="nt-bento-lower">
-          <div class="nt-bento-left-col">
-            <p class="nt-bento-lead">
-              Retrouvez automatiquement toutes vos lectures en cours, vos œuvres préférées et votre progression synchronisée sur tous vos appareils.
-            </p>
-            ${
-              spotlight
-                ? `<div class="nt-bento-feature-row">
-                    <img ${buildCoverImgAttrs(spotlight.rawCover || spotlight.cover, spotlight.title)} alt="${spotlight.title}" class="nt-bento-feature-cover" id="ntBentoFeatureCover">
-                    <div class="nt-bento-feature-copy">
-                      <h3 class="nt-bento-feature-title">${spotlight.isFallback ? 'Nouvelle lecture' : 'Reprendre<br>maintenant'}</h3>
-                      ${
-                        spotlight.progress > 0
-                          ? `<div class="nt-bento-feature-prog">
-                              <div class="nt-bento-feature-prog-meta"><span>${spotlight.volLabel}</span><strong>${spotlight.progress}%</strong></div>
-                              <div class="nt-bento-prog-track"><div class="nt-bento-prog-fill" style="width:${Math.max(4, spotlight.progress)}%"></div></div>
-                            </div>`
-                          : `<span style="font-size:12.5px;color:var(--bt-muted);">${escapeHtml(spotlight.author || 'Light Novel VF')}</span>`
-                      }
-                      <button type="button" class="nt-bento-pill-cta" id="ntBentoPrimaryCta">
-                        <i class="fa-solid fa-play"></i>
-                        <span>${spotlight.isFallback ? 'Découvrir ce titre' : 'Reprendre la lecture'}</span>
-                      </button>
-                    </div>
-                  </div>`
-                : ''
-            }
-          </div>
-
-          <div class="nt-bento-right-col">
-            <h2 class="nt-bento-section-kicker">Activité & Sorties</h2>
-            <div class="nt-bento-news-list">
-              ${dedupNews
-                .map(
-                  (n, idx) => `
-                <div class="nt-bento-news-row" data-news-idx="${idx}">
-                  <img ${buildCoverImgAttrs(n.rawCover || n.cover, n.title)} alt="${n.title}" class="nt-bento-news-thumb" loading="lazy">
-                  <div class="nt-bento-news-copy">
-                    <div class="nt-bento-news-title">${escapeHtml(n.title)}</div>
-                    <div class="nt-bento-news-desc">${escapeHtml(n.desc)}</div>
-                  </div>
+          ${
+            latestRead.progress > 0
+              ? `<div class="nt-lib-resume-prog-wrap">
+                  <div class="nt-lib-prog-track"><div class="nt-lib-prog-fill" style="width:${Math.max(4, latestRead.progress)}%"></div></div>
+                  <span class="nt-lib-prog-pct">${latestRead.progress}%</span>
                 </div>`
-                )
-                .join('')}
-            </div>
+              : ''
+          }
+        </div>
+        <div class="nt-lib-resume-actions">
+          <button type="button" class="nt-lib-btn-primary" id="ntLibResumeBtn">
+            <i class="fa-solid fa-play"></i> <span>Reprendre</span>
+          </button>
+          <button type="button" class="nt-lib-btn-ghost" id="ntLibResumeSeriesBtn">
+            <span>Fiche série</span>
+          </button>
+        </div>
+      </section>`
+      : '';
+
+    host.innerHTML = `
+      <header class="nt-lib-header">
+        <div class="nt-lib-title-group">
+          <h1 class="nt-lib-title">Ma Bibliothèque</h1>
+          <div class="nt-lib-subtitle">
+            <span><strong>${state.items.reading.length}</strong> en cours</span>
+            <span class="nt-lib-dot">•</span>
+            <span><strong>${state.items.favorites.length}</strong> dans ma liste</span>
+            <span class="nt-lib-dot">•</span>
+            <span><strong>${state.items.completed.length}</strong> terminés</span>
           </div>
         </div>
-      </section>
+
+        <div class="nt-lib-header-right">
+          <button type="button" class="nt-lib-streak-btn" id="ntLibStreakBtn" title="Voir votre calendrier de lecture">
+            <i class="fa-solid fa-fire"></i>
+            <span>${streak} jour${streak > 1 ? 's' : ''}</span>
+            <i class="fa-solid fa-calendar-days"></i>
+          </button>
+          <div class="nt-lib-cal-popover" id="ntLibCalPop">${buildCalendarHtml()}</div>
+        </div>
+      </header>
+
+      ${resumeHtml}
+
+      <div class="nt-lib-tabs-bar">
+        <div class="nt-lib-tabs-list" role="tablist">
+          ${tabs
+            .map(
+              (t) => `
+            <button type="button" class="nt-lib-tab ${state.tab === t.id ? 'active' : ''}" data-lib-tab="${t.id}" role="tab" aria-selected="${state.tab === t.id}">
+              <span>${t.label}</span>
+              <span class="nt-lib-tab-count">${t.count}</span>
+            </button>`
+            )
+            .join('')}
+        </div>
+
+        <div class="nt-lib-controls-inline">
+          <select id="ntLibSortSelect" class="nt-lib-sort-select" aria-label="Trier la bibliothèque">
+            <option value="recent" ${state.sort === 'recent' ? 'selected' : ''}>Récemment lu / ajouté</option>
+            <option value="title" ${state.sort === 'title' ? 'selected' : ''}>Titre (A → Z)</option>
+            <option value="progress" ${state.sort === 'progress' ? 'selected' : ''}>Progression</option>
+          </select>
+        </div>
+      </div>
     `;
 
-    // Wire events
-    frameHost.querySelectorAll('[data-bento-tab]').forEach((btn) => {
-      btn.addEventListener('click', () => switchTab(btn.getAttribute('data-bento-tab')));
-    });
-
-    const streakBtn = frameHost.querySelector('#ntBentoStreakBtn');
-    const calPop = frameHost.querySelector('#ntBentoCalPop');
+    // Events
+    const streakBtn = document.getElementById('ntLibStreakBtn');
+    const calPop = document.getElementById('ntLibCalPop');
     if (streakBtn && calPop) {
       streakBtn.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -551,153 +556,266 @@
       });
     }
 
-    if (spotlight) {
-      const openSpotlight = () => openItem(spotlight, Boolean(spotlight.isFallback));
-      frameHost.querySelector('#ntBentoPrimaryCta')?.addEventListener('click', openSpotlight);
-      frameHost.querySelector('#ntBentoFeatureCover')?.addEventListener('click', openSpotlight);
+    if (latestRead) {
+      document.getElementById('ntLibResumeBtn')?.addEventListener('click', () => openItem(latestRead, false));
+      document.getElementById('ntLibResumeCover')?.addEventListener('click', () => openItem(latestRead, true));
+      document.getElementById('ntLibResumeSeriesBtn')?.addEventListener('click', () => openItem(latestRead, true));
     }
 
-    frameHost.querySelectorAll('[data-news-idx]').forEach((row) => {
-      row.addEventListener('click', () => {
-        const n = dedupNews[Number(row.getAttribute('data-news-idx'))];
-        if (n) openItem(n, !n.rawBook);
+    host.querySelectorAll('[data-lib-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.tab = btn.dataset.libTab;
+        renderHeaderAndTabs();
+        renderCollection();
       });
     });
+
+    const sortSel = document.getElementById('ntLibSortSelect');
+    if (sortSel) {
+      sortSel.addEventListener('change', () => {
+        state.sort = sortSel.value;
+        renderCollection();
+      });
+    }
   }
 
   function renderCollection() {
     const host = document.getElementById('ntBentoCollectionHost');
-    const headingEl = document.getElementById('ntBentoCollectionHeading');
+    const heading = document.getElementById('ntBentoCollectionHeading');
     if (!host) return;
 
-    const labels = {
+    const titlesMap = {
       reading: 'Lectures en cours',
-      favorites: 'Ma Liste & Œuvres préférées',
-      completed: 'Tomes & Séries terminés',
+      favorites: 'Ma Liste',
+      completed: 'Œuvres terminées',
       history: 'Historique de lecture'
     };
-    if (headingEl) headingEl.textContent = labels[state.tab] || 'Ma Bibliothèque';
+    if (heading) heading.textContent = titlesMap[state.tab] || 'Ma Bibliothèque';
 
-    const q = state.search.trim().toLowerCase();
-    const list = (state.items[state.tab] || []).filter(
-      (i) =>
-        !q ||
-        String(i.title || '').toLowerCase().includes(q) ||
-        String(i.author || '').toLowerCase().includes(q)
-    );
+    let list = [...(state.items[state.tab] || [])];
 
-    if (!list.length) {
-      host.innerHTML = `
-        <div class="nt-bento-empty">
-          <h3>${labels[state.tab]} vide</h3>
-          <p>Explorez le catalogue : vos lectures et favoris s'affichent ici automatiquement.</p>
-          <button type="button" class="nt-bento-pill-cta" id="ntBentoExploreBtn">
-            <i class="fa-solid fa-compass"></i> Voir le catalogue
+    // Sous-barre de listes personnalisées uniquement dans "Ma Liste"
+    let customListsBarHtml = '';
+    if (state.tab === 'favorites') {
+      const validIds = new Set(list.map((i) => i.seriesId || i.id));
+      customListsBarHtml = `
+        <div class="nt-lib-custom-lists-bar" aria-label="Vos listes personnalisées">
+          <button type="button" class="nt-lib-list-chip ${state.activeCustomListId === 'all' ? 'active' : ''}" data-custom-list="all">
+            <span>Toutes (${list.length})</span>
+          </button>
+          ${state.customLists
+            .map((cl) => {
+              const cnt = cl.seriesIds.filter((id) => validIds.has(id)).length;
+              return `
+                <button type="button" class="nt-lib-list-chip ${state.activeCustomListId === cl.id ? 'active' : ''}" data-custom-list="${escapeHtml(cl.id)}">
+                  <span>${escapeHtml(cl.name)} (${cnt})</span>
+                  <span class="nt-lib-list-del" data-del-list="${escapeHtml(cl.id)}" title="Supprimer cette liste">&times;</span>
+                </button>`;
+            })
+            .join('')}
+          <button type="button" class="nt-lib-list-add-btn" id="ntLibAddCustomListBtn">
+            <i class="fa-solid fa-plus"></i> <span>Nouvelle liste</span>
           </button>
         </div>
       `;
-      host.querySelector('#ntBentoExploreBtn')?.addEventListener('click', () => {
-        document.getElementById('tabCatalogBtn')?.click();
-      });
+
+      if (state.activeCustomListId !== 'all') {
+        const activeList = state.customLists.find((l) => l.id === state.activeCustomListId);
+        if (activeList) {
+          const idSet = new Set(activeList.seriesIds);
+          list = list.filter((item) => idSet.has(item.seriesId || item.id));
+        } else {
+          state.activeCustomListId = 'all';
+        }
+      }
+    }
+
+    // Recherche locale
+    const q = state.search.trim().toLowerCase();
+    if (q) {
+      list = list.filter(
+        (item) =>
+          String(item.title || '').toLowerCase().includes(q) ||
+          String(item.author || '').toLowerCase().includes(q)
+      );
+    }
+
+    // Tri
+    if (state.sort === 'title') {
+      list.sort((a, b) => String(a.title || '').localeCompare(String(b.title || ''), 'fr'));
+    } else if (state.sort === 'progress') {
+      list.sort((a, b) => (b.progress || 0) - (a.progress || 0));
+    } else {
+      list.sort((a, b) => (b.lastReadDate || 0) - (a.lastReadDate || 0));
+    }
+
+    if (list.length === 0) {
+      const emptyMessages = {
+        reading: {
+          title: 'Aucune lecture en cours',
+          desc: 'Ouvrez un roman du catalogue pour reprendre exactement où vous vous êtes arrêté.'
+        },
+        favorites: {
+          title: state.activeCustomListId !== 'all' ? 'Cette liste est vide' : 'Votre liste est vide',
+          desc:
+            state.activeCustomListId !== 'all'
+              ? 'Cliquez sur l’icône dossier d’une œuvre dans « Toutes » pour la ranger dans cette liste.'
+              : 'Cliquez sur « Ajouter à ma bibliothèque » sur n’importe quelle fiche série pour construire votre liste.'
+        },
+        completed: {
+          title: 'Aucune œuvre terminée pour le moment',
+          desc: 'Les tomes et romans que vous terminez apparaîtront automatiquement ici.'
+        },
+        history: {
+          title: 'Aucun historique de lecture',
+          desc: 'Vos dernières lectures seront enregistrées automatiquement ici.'
+        }
+      };
+      const msg = emptyMessages[state.tab] || emptyMessages.reading;
+
+      host.innerHTML = `
+        ${customListsBarHtml}
+        <div class="nt-lib-empty">
+          <div class="nt-lib-empty-icon"><i class="fa-solid fa-book-open"></i></div>
+          <h3>${escapeHtml(msg.title)}</h3>
+          <p>${escapeHtml(msg.desc)}</p>
+          <button type="button" class="nt-lib-btn-primary" id="ntLibExploreEmptyBtn">
+            <i class="fa-solid fa-compass"></i> <span>Explorer le catalogue</span>
+          </button>
+        </div>
+      `;
+      bindCollectionEvents(host, list);
       return;
     }
 
+    const isMyListTab = state.tab === 'favorites';
+
     host.innerHTML = `
-      <div class="nt-bento-grid">
+      ${customListsBarHtml}
+      <div class="nt-lib-grid">
         ${list
-          .map(
-            (item, idx) => `
-          <article class="nt-bento-card" data-col-idx="${idx}">
-            <div class="nt-bento-card-poster">
-              <img ${buildCoverImgAttrs(item.rawCover || item.cover, item.title)} alt="${item.title}" loading="lazy">
-              <span class="nt-bento-card-pill">${item.volLabel}</span>
-              ${
-                item.progress > 0
-                  ? `<div class="nt-bento-card-prog"><span style="width:${item.progress}%"></span></div>`
-                  : ''
-              }
-            </div>
-            <div class="nt-bento-card-title">${escapeHtml(item.title)}</div>
-            <div class="nt-bento-card-sub">${item.progress > 0 ? `${item.progress}% • ` : ''}${escapeHtml(item.author || 'Light Novel')}</div>
-          </article>
-        `
-          )
+          .map((item, idx) => {
+            const sId = item.seriesId || item.id;
+            return `
+              <article class="nt-lib-card" data-card-idx="${idx}">
+                <div class="nt-lib-card-poster">
+                  <img ${buildCoverImgAttrs(item.rawCover || item.cover, item.title)} alt="${escapeHtml(item.title)}" loading="lazy" decoding="async">
+                  <span class="nt-lib-card-badge">${escapeHtml(item.volLabel)}${item.progress > 0 ? ` • ${item.progress}%` : ''}</span>
+                  ${
+                    isMyListTab
+                      ? `<div class="nt-lib-card-actions">
+                          <button type="button" class="nt-lib-card-icon-btn" data-assign-id="${escapeHtml(sId)}" data-assign-title="${escapeHtml(item.title)}" title="Ranger dans une liste perso">
+                            <i class="fa-solid fa-folder-plus"></i>
+                          </button>
+                          <button type="button" class="nt-lib-card-icon-btn danger" data-remove-id="${escapeHtml(sId)}" data-remove-title="${escapeHtml(item.title)}" title="Retirer de Ma Liste">
+                            <i class="fa-solid fa-xmark"></i>
+                          </button>
+                        </div>`
+                      : ''
+                  }
+                  ${
+                    item.progress > 0
+                      ? `<div class="nt-lib-card-prog-bar"><span style="width:${Math.max(4, item.progress)}%"></span></div>`
+                      : ''
+                  }
+                </div>
+                <div class="nt-lib-card-info">
+                  <h3 class="nt-lib-card-title" translate="no">${escapeHtml(item.title)}</h3>
+                  <div class="nt-lib-card-meta">${escapeHtml(item.author || 'Light Novel')} • ${formatRelativeTime(item.lastReadDate)}</div>
+                </div>
+              </article>
+            `;
+          })
           .join('')}
       </div>
     `;
 
-    host.querySelectorAll('[data-col-idx]').forEach((card) => {
+    bindCollectionEvents(host, list);
+  }
+
+  function bindCollectionEvents(host, list) {
+    host.querySelector('#ntLibExploreEmptyBtn')?.addEventListener('click', () => {
+      document.getElementById('tabCatalogBtn')?.click();
+    });
+
+    host.querySelector('#ntLibAddCustomListBtn')?.addEventListener('click', () => {
+      createCustomList();
+    });
+
+    host.querySelectorAll('[data-custom-list]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        if (e.target && e.target.dataset && e.target.dataset.delList) {
+          e.stopPropagation();
+          deleteCustomList(e.target.dataset.delList);
+          return;
+        }
+        state.activeCustomListId = btn.dataset.customList;
+        renderCollection();
+      });
+    });
+
+    host.querySelectorAll('[data-assign-id]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        assignSeriesToList(btn.dataset.assignId, btn.dataset.assignTitle || 'ce roman');
+      });
+    });
+
+    host.querySelectorAll('[data-remove-id]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        removeFromMyList(btn.dataset.removeId, btn.dataset.removeTitle || 'ce roman');
+      });
+    });
+
+    host.querySelectorAll('.nt-lib-card').forEach((card) => {
       card.addEventListener('click', () => {
-        openItem(list[Number(card.getAttribute('data-col-idx'))], state.tab === 'favorites');
+        const idx = parseInt(card.dataset.cardIdx, 10);
+        const item = list[idx];
+        if (item) openItem(item, state.tab === 'favorites');
       });
     });
   }
 
-  function switchTab(nextTab) {
-    state.tab = nextTab;
-    renderBentoFrame();
-    renderCollection();
-  }
+  function bindGlobalOnce() {
+    if (state.bound) return;
+    state.bound = true;
 
-  async function refreshHub() {
-    await collectUserActivity();
-    renderBentoFrame();
-    renderCollection();
-  }
-
-  function init() {
-    const hub = document.getElementById('ntLibHub');
-    const libModule = document.getElementById('libraryModule');
-    if (!hub || !libModule) return;
-
-    const searchInput = document.getElementById('ntBentoSearchInput');
-    if (searchInput) {
-      searchInput.addEventListener('input', (e) => {
-        state.search = e.target.value || '';
+    const searchInp = document.getElementById('ntBentoSearchInput');
+    if (searchInp) {
+      searchInp.addEventListener('input', () => {
+        state.search = searchInp.value || '';
         renderCollection();
       });
     }
 
-    document.addEventListener('click', (e) => {
-      const pop = document.getElementById('ntBentoCalPop');
-      if (pop && pop.classList.contains('open') && !e.target.closest('.nt-bento-top-right')) {
-        pop.classList.remove('open');
-      }
+    document.addEventListener('click', () => {
+      document.getElementById('ntLibCalPop')?.classList.remove('open');
     });
-
-    new MutationObserver(() => {
-      if (!libModule.classList.contains('hidden')) {
-        refreshHub();
-      }
-    }).observe(libModule, { attributes: true, attributeFilter: ['class', 'style'] });
-
-    const readerOverlay = document.getElementById('readerOverlay');
-    if (readerOverlay) {
-      new MutationObserver(() => {
-        if (getComputedStyle(readerOverlay).display !== 'none') {
-          recordReadingDay(Date.now());
-        }
-      }).observe(readerOverlay, { attributes: true, attributeFilter: ['style', 'class'] });
-    }
-
-    document.getElementById('btnNavContinue')?.addEventListener('click', () => setTimeout(() => switchTab('reading'), 120));
-    document.getElementById('btnNavFavorites')?.addEventListener('click', () => setTimeout(() => switchTab('favorites'), 120));
-    document.getElementById('btnNavHistory')?.addEventListener('click', () => setTimeout(() => switchTab('history'), 120));
-    document.getElementById('btnNavLibrary')?.addEventListener('click', () => setTimeout(() => switchTab('reading'), 120));
-
-    if (!libModule.classList.contains('hidden')) {
-      refreshHub();
-    }
   }
+
+  async function refreshHub() {
+    bindGlobalOnce();
+    await collectUserActivity();
+    renderHeaderAndTabs();
+    renderCollection();
+  }
+
+  // API globale utilisée par app.js & series_logic.js
+  window.refreshLibraryHub = refreshHub;
+  window.initLibrary = function () {
+    return refreshHub();
+  };
 
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', init);
-  } else {
-    init();
+    document.addEventListener('DOMContentLoaded', () => {
+      if (window.location.hash.startsWith('#library')) refreshHub();
+    });
+  } else if (window.location.hash.startsWith('#library')) {
+    refreshHub();
   }
 
-  window.NovelTradLibraryHub = {
-    refresh: refreshHub,
-    switchView: switchTab
-  };
+  window.addEventListener('hashchange', () => {
+    if (window.location.hash.startsWith('#library')) refreshHub();
+  });
 })();
